@@ -3,12 +3,17 @@ import { HEAD_SPECS, type HeadSpec } from './heads/specs';
 import { bodySilhouette, faceOutline, scoreLines, type Pt } from './heads/shape';
 import { BALL, BALL_EDGE, BORDER, CLUB, FACE_FILL, FONT, INK, MUTED, SURFACE } from './theme';
 
+/** One shot's strike, drawn as a dot in its own colour with its letter inside. */
+export interface FaceImpactMark { id: string; label: string; letter: string; color: string; x: number; y: number }
+
 export interface FaceImpactDiagramProps {
   category: ClubCategory;
   handedness: Handedness;
-  selected: { x: number; y: number } | null;
-  others: { x: number; y: number }[];
-  showOthers: boolean;
+  selected?: { x: number; y: number } | null;
+  others?: { x: number; y: number }[];
+  showOthers?: boolean;
+  /** Coloured, lettered strikes; the first is drawn on top. */
+  marks?: FaceImpactMark[];
 }
 
 const PX_PER_IN = 40;
@@ -31,7 +36,7 @@ const loop = (pts: Pt[], at: (p: Pt) => string) => `${pts.map((p, i) => `${i ? '
 const CATEGORY_NAME: Record<ClubCategory, string> = { driver: 'Driver', wood: 'Wood', hybrid: 'Hybrid', iron: 'Iron' };
 
 /** Face-on view. Right-handed: toe on the viewer's left, so +lateral (toe) plots left. Left-handed mirrors. */
-export function FaceImpactDiagram({ category, handedness, selected, others, showOthers }: FaceImpactDiagramProps) {
+export function FaceImpactDiagram({ category, handedness, selected = null, others = [], showOthers = false, marks = [] }: FaceImpactDiagramProps) {
   const { spec, face, lines, body } = drawingFor(category);
   const side = handedness === 'right' ? 1 : -1; // +1: toe on the left
   const px = (x: number) => CX - side * x * PX_PER_IN;
@@ -47,11 +52,14 @@ export function FaceImpactDiagram({ category, handedness, selected, others, show
   const toeX = side === 1 ? 14 : W - 14;
   const heelX = side === 1 ? W - 14 : 14;
   const anchor = (x: number) => (x < CX ? 'start' : 'end');
+  const struck = (p: { x: number; y: number }) => `${formatMeasurement('impactLateral', p.x)} and ${formatMeasurement('impactVertical', p.y)}`;
   const aria =
     `${CATEGORY_NAME[category]} face seen face-on, ${handedness}-handed.` +
-    (selected
-      ? ` This shot struck ${formatMeasurement('impactLateral', selected.x)} and ${formatMeasurement('impactVertical', selected.y)}.`
-      : ' No impact location measured for this shot.') +
+    (marks.length > 0
+      ? marks.map((m) => ` ${m.label} struck ${struck(m)}.`).join('')
+      : selected
+        ? ` This shot struck ${struck(selected)}.`
+        : ' No impact location measured for this shot.') +
     (showOthers && others.length ? ` Fainter dots show ${others.length} other shots.` : '');
 
   return (
@@ -81,6 +89,13 @@ export function FaceImpactDiagram({ category, handedness, selected, others, show
         {selected && (
           <circle data-role="selected-impact" cx={px(selected.x)} cy={py(selected.y)} r={7} fill={BALL} stroke={BALL_EDGE} strokeWidth={2} />
         )}
+        {[...marks].reverse().map((m) => (
+          <g key={m.id} data-role="impact-mark" data-shot-id={m.id}>
+            <circle cx={px(m.x)} cy={py(m.y)} r={9} fill={m.color} stroke={BALL_EDGE} strokeWidth={2} />
+            <text x={px(m.x)} y={py(m.y)} textAnchor="middle" dominantBaseline="central" fill={BALL_EDGE}
+              fontSize={11} fontWeight={700} fontFamily={FONT} pointerEvents="none">{m.letter}</text>
+          </g>
+        ))}
         <g fill={MUTED} fontSize={12} fontFamily={FONT}>
           <text data-role="toe-label" x={toeX} y={H - 12} textAnchor={anchor(toeX)}>Toe</text>
           <text data-role="heel-label" x={heelX} y={H - 12} textAnchor={anchor(heelX)}>Heel</text>

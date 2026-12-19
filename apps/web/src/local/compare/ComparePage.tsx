@@ -5,12 +5,13 @@ import { Button } from '@fsa/ui';
 import * as api from '../api';
 import type { ShotDetail } from '../api';
 import { toShot } from '../toShot';
-import { CompareDiagrams, SLOT_COLORS } from './CompareDiagrams';
+import { CompareDiagrams } from './CompareDiagrams';
 import {
   EMPTY_SET, isEmptySet, nextSlot, readSet, rememberedSet, rememberSet, setSearch, SLOTS, slotIds, withBaseline, withoutShot, withShot,
   type CompareSet, type Slot,
 } from './compareState';
 import { ShotPicker } from './ShotPicker';
+import { SLOT_COLORS } from './slotColors';
 import { WhatChanged } from './WhatChanged';
 import './compare.css';
 
@@ -216,7 +217,7 @@ export default function ComparePage() {
       {!empty && set.a === null && <p className="compare-hint">Choose shot A, the baseline, to see what changed</p>}
       {aFound && shown.length >= 2 && (
         <div className={`compare-body${shown.length > 2 ? ' compare-body--many' : ''}`}>
-          <CompareDiagrams shots={shown} />
+          <CompareDiagrams shots={shown} handedness={aFound.session.handedness} />
           <WhatChanged
             base={toShot(aFound.shot)}
             others={shown.flatMap((s) => (s.slot === 'A' ? [] : [{ slot: s.slot, shot: s.shot }]))}

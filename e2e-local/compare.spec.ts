@@ -69,6 +69,14 @@ test('from the Compare tab: empty → pick A → pick B', async ({ page }) => {
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByText('What changed from A')).toBeVisible();
   await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(27);
+
+  // A is the 2022 file's first shot (no impact recorded); B is the other file's first, struck 0.65 in toe, 0.02 in low.
+  await expect(page.getByRole('heading', { name: 'Face impact' })).toBeVisible();
+  const face = page.getByRole('img', { name: /^Driver face seen face-on, right-handed\. Shot B struck 0\.65 in toe and 0\.02 in low\.$/ });
+  await expect(face).toBeVisible();
+  await expect(face.locator('[data-role="impact-mark"]')).toHaveCount(1);
+  await expect(page.getByText('Shot B 0.65 in toe · 0.02 in low')).toBeVisible();
+  await expect(page.getByText('Shot A has no impact location')).toBeVisible();
 });
 
 test('reload keeps both shots, and Back returns to only A', async ({ page }) => {

@@ -158,3 +158,36 @@ test('face impact: left-handed mirrors the hosel to the other side', () => {
   expect(num(role(rh, 'hosel')!, 'x2')).toBeGreaterThan(num(role(rh, 'hosel')!, 'x1'));
   expect(num(role(lh, 'hosel')!, 'x2')).toBeLessThan(num(role(lh, 'hosel')!, 'x1'));
 });
+
+const MARKS = [
+  { id: 'A', label: 'Shot A', letter: 'A', color: '#EAF0EC', x: 0.65, y: -0.02 },
+  { id: 'B', label: 'Shot B', letter: 'B', color: '#C08CFF', x: -0.3, y: 0.2 },
+];
+
+test('face impact marks: one coloured, lettered dot per mark, first mark on top', () => {
+  const { container } = render(<FaceImpactDiagram category="driver" handedness="right" marks={MARKS} />);
+  const dots = roles(container, 'impact-mark');
+  expect(dots.map((d) => d.getAttribute('data-shot-id'))).toEqual(['B', 'A']); // A drawn last, so on top
+  const a = dots[1]!;
+  expect(a.querySelector('circle')).toHaveAttribute('fill', '#EAF0EC');
+  expect(a.textContent).toBe('A');
+  const cx = num(role(container, 'face-center')!, 'x1');
+  const cy = num(role(container, 'face-center-h')!, 'y1');
+  expect(num(a.querySelector('circle')!, 'cx')).toBeCloseTo(cx - 0.65 * 40, 5);
+  expect(num(a.querySelector('circle')!, 'cy')).toBeCloseTo(cy + 0.02 * 40, 5);
+  expect(roles(container, 'selected-impact')).toHaveLength(0);
+  expect(roles(container, 'other-impact')).toHaveLength(0);
+});
+
+test('face impact marks: left-handed mirrors the marks', () => {
+  const { container } = render(<FaceImpactDiagram category="iron" handedness="left" marks={MARKS} />);
+  const a = container.querySelector('[data-role="impact-mark"][data-shot-id="A"] circle')!;
+  expect(num(a, 'cx')).toBeCloseTo(num(role(container, 'face-center')!, 'x1') + 0.65 * 40, 5);
+});
+
+test('face impact marks: the accessible name lists every mark', () => {
+  render(<FaceImpactDiagram category="driver" handedness="right" marks={MARKS} />);
+  expect(screen.getByRole('img')).toHaveAccessibleName(
+    'Driver face seen face-on, right-handed. Shot A struck 0.65 in toe and 0.02 in low. Shot B struck 0.30 in heel and 0.20 in high.',
+  );
+});
