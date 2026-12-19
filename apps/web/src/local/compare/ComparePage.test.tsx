@@ -347,6 +347,16 @@ describe('ComparePage', () => {
     expect(screen.queryByText('Shot B has no landing position')).toBeNull();
   });
 
+  test("the face impact section draws both shots on A's handedness", async () => {
+    const LEFTY = { ...LATER, handedness: 'left' } as SessionRow;
+    FIXTURES.A = detail(shotOut('A', 'Driver', '7', { ...M, impactLateral: 0.65, impactVertical: -0.02 }), LEFTY);
+    FIXTURES.B = detail(shotOut('B', 'Driver', '3', { ...M, impactLateral: -0.3, impactVertical: 0.2 }), EARLIER);
+    renderAt(['/compare?a=A&b=B']);
+    expect(await screen.findByRole('heading', { name: 'Face impact' })).toBeInTheDocument();
+    const face = screen.getByRole('img', { name: /^Driver face seen face-on, left-handed/ });
+    expect(face.querySelectorAll('[data-role="impact-mark"]')).toHaveLength(2);
+  });
+
   test('nav click restores the last comparison, Back does not', async () => {
     const first = renderAt(['/compare?a=A&b=B']);
     await screen.findByText(lbl(B_LABEL));

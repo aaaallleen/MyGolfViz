@@ -5,7 +5,7 @@ export { DispersionPlot, type DispersionPlotProps } from './DispersionPlot';
 export { SpreadPlot, spreadBounds, type SpreadBounds, type SpreadPlotProps } from './SpreadPlot';
 export { TrajectoryPlot, type TrajectoryPlotProps } from './TrajectoryPlot';
 export { SpinBallDiagram, SPIN_DISPLAY_SLOWDOWN, type SpinBallDiagramProps } from './SpinBall';
-export { FaceImpactDiagram, type FaceImpactDiagramProps } from './FaceImpact';
+export { FaceImpactDiagram, type FaceImpactDiagramProps, type FaceImpactMark } from './FaceImpact';
 export { HEAD_SPECS, type HeadSpec } from './heads/specs';
 export { flightCamera, projectPoint, type Camera, type CameraPreset } from './camera';
 export { BallFlight3D, type BallFlight3DProps } from './BallFlight3D';

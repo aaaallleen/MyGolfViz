@@ -48,6 +48,15 @@
 .compare-diagram { min-width: 0; }
 .compare-diagram .fsa-delivery { max-width: 360px; }
 
+/* Face impact: one face per head type, side by side when there's room. */
+.compare-faces { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.compare-face { min-width: 0; }
+.compare-face .fsa-face-impact { max-width: 400px; }
+.compare-face h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.compare-readout { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+.compare-readout li { display: flex; align-items: baseline; gap: 6px; }
+.compare-readout__swatch { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; }
+
 /* The table wraps metric names first; a scroll inside the card is the last resort, never a page scroll. */
 .compare-changed { min-width: 0; overflow-x: auto; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
 .compare-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }

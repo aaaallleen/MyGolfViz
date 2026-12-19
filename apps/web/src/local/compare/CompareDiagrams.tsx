@@ -1,13 +1,15 @@
 import { dispersionStats, trajectoryCurve } from '@fsa/analytics';
-import type { Shot } from '@fsa/domain';
-import { COMPARE_A, COMPARE_B, COMPARE_C, COMPARE_D, DeliveryOverlay, DispersionPlot, patternXMax, TrajectoryPlot } from '@fsa/visualizations';
+import type { Handedness, Shot } from '@fsa/domain';
+import { DeliveryOverlay, DispersionPlot, patternXMax, TrajectoryPlot } from '@fsa/visualizations';
+import { CompareFaceImpact } from './CompareFaceImpact';
 import type { Slot } from './compareState';
+import { SLOT_COLORS } from './slotColors';
 
-/** Each slot's colour on the diagrams; the page uses the same values for its slot cards and table. */
-export const SLOT_COLORS: Record<Slot, string> = { A: COMPARE_A, B: COMPARE_B, C: COMPARE_C, D: COMPARE_D };
-
-/** Every shot overlaid on the side view, the landing top view and the delivery top view, in slot order. */
-export function CompareDiagrams({ shots }: { shots: { slot: Slot; shot: Shot }[] }) {
+/**
+ * Every shot overlaid on the side view, the landing top view, the delivery top view and the club face, in slot
+ * order. The faces are drawn the way A's session is set (`handedness`).
+ */
+export function CompareDiagrams({ shots, handedness }: { shots: { slot: Slot; shot: Shot }[]; handedness: Handedness }) {
   // Each shot is keyed by its slot, not its id, so a shot compared with itself still draws twice.
   const slots = shots.map((s) => ({ slot: s.slot, color: SLOT_COLORS[s.slot], shot: { ...s.shot, id: s.slot } }));
   const curves = slots.map((s) => ({ ...s, curve: trajectoryCurve(s.shot) }));
@@ -59,6 +61,7 @@ export function CompareDiagrams({ shots }: { shots: { slot: Slot; shot: Shot }[]
           shots={slots.map((s) => ({ id: s.slot, label: `Shot ${s.slot}`, color: s.color, clubPath: s.shot.m.clubPath, ftt: s.shot.m.ftt }))}
         />
       </section>
+      <CompareFaceImpact shots={shots} handedness={handedness} />
     </div>
   );
 }
