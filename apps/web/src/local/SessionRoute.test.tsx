@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { WorkingSetProvider, useWorkingSet } from '../state/store';
 import type { ImportRow, SessionRow, ShotOut } from './api';
@@ -79,5 +79,48 @@ describe('SessionRoute and the files panel', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('opening a given shot in the Shot Inspector', () => {
+  const two = [
+    shots[0]!,
+    { ...shots[0]!, id: 'x2', sourceRow: 2, m: { carry: 2 } },
+  ] as ShotOut[];
+  function Where() {
+    const loc = useLocation();
+    return <output data-testid="where">{`${loc.pathname}${loc.search}`}</output>;
+  }
+  const routes = (entry: string) => (
+    <MemoryRouter initialEntries={[entry]}>
+      <WorkingSetProvider>
+        <OpenSessionProvider>
+          <Routes>
+            <Route path="/sessions/:id/inspect" element={<SessionRoute page="inspect" />} />
+            <Route path="/sessions/:id" element={<><Link to="/sessions/s1/inspect?shot=x2">inspect x2</Link><SessionRoute page="overview" /></>} />
+          </Routes>
+          <Where />
+        </OpenSessionProvider>
+      </WorkingSetProvider>
+    </MemoryRouter>
+  );
+
+  beforeEach(() => {
+    vi.mocked(api.getShots).mockResolvedValue(two);
+  });
+
+  test('?shot= selects that shot once the session loads, then leaves the URL', async () => {
+    render(routes('/sessions/s1/inspect?shot=x2'));
+    expect(await screen.findByRole('heading', { level: 1, name: /^Shot 2 · / })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sessions/s1/inspect'));
+  });
+
+  test('works when the session is already open', async () => {
+    render(routes('/sessions/s1'));
+    expect(await screen.findByRole('heading', { name: 'Files' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'inspect x2' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /^Shot 2 · / })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sessions/s1/inspect'));
+    expect(api.getSession).toHaveBeenCalledTimes(1);
   });
 });

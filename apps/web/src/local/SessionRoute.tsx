@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { EmptyState } from '@fsa/ui';
 import { InspectorPage, OverviewPage } from '../routes';
 import { useWorkingSet } from '../state/store';
@@ -11,7 +11,10 @@ import { sessionToWorkingSet } from './sessionToWorkingSet';
 export function SessionRoute({ page }: { page: 'overview' | 'inspect' }) {
   const { id = '' } = useParams();
   const ws = useWorkingSet();
-  const { sessionId, loadSession } = ws;
+  const { sessionId, loadSession, reveal } = ws;
+  // `?shot=<id>` opens the page on that shot (the Explore page's "Open in Shot Inspector").
+  const [search, setSearch] = useSearchParams();
+  const shotParam = search.get('shot');
   const { open, setOpen } = useOpenSession();
   const openId = open?.session.id;
   const [failure, setFailure] = useState<{ id: string; notFound: boolean } | null>(null);
@@ -36,7 +39,21 @@ export function SessionRoute({ page }: { page: 'overview' | 'inspect' }) {
     };
   }, [id, sessionId, openId, loadSession, setOpen]);
 
-  if (sessionId !== id || openId !== id) {
+  const ready = sessionId === id && openId === id;
+  useEffect(() => {
+    if (!ready || shotParam === null) return;
+    reveal(shotParam);
+    // Leave the URL as the plain page, so a reload or Back doesn't pick the shot again.
+    setSearch((cur) => {
+      const next = new URLSearchParams(cur);
+      next.delete('shot');
+      return next;
+    }, { replace: true });
+    // Once per shot param: `reveal` and `setSearch` change identity on every store or URL change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, shotParam]);
+
+  if (!ready) {
     if (failure?.id === id) {
       const back = <Link to="/sessions">Sessions</Link>;
       return failure.notFound ? (

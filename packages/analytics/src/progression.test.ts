@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { MEASUREMENT_KEYS, type Measurements } from '@fsa/domain';
 import {
   HEATMAP, change, clubGapping, dispersionBySession, impactHeatmap, impactStats, metricStats, mishitFrequency, orderSessions, quantile,
-  seriesForMetric, type ImpactSessionStats, type ProgressionShot,
+  pickShots, seriesForMetric, type ImpactSessionStats, type ProgressionShot,
 } from './progression';
 
 let seq = 0;
@@ -227,5 +227,17 @@ describe('dispersionBySession', () => {
     expect(out[2]!.stats.points).toEqual([]);
     expect(out[2]!.stats.ellipse).toBeNull();
     expect(dispersionBySession(['a'], shots, 'all', 'all')[0]!.stats.points).toHaveLength(4);
+  });
+});
+
+describe('pickShots', () => {
+  test('stock drops excluded shots; all keeps every shot in a new array', () => {
+    const a = shot('s1', {});
+    const b = shot('s1', {}, { excluded: true });
+    const shots = [a, b];
+    expect(pickShots(shots, 'stock')).toEqual([a]);
+    const all = pickShots(shots, 'all');
+    expect(all).toEqual([a, b]);
+    expect(all).not.toBe(shots);
   });
 });
