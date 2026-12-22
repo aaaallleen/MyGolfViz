@@ -135,6 +135,7 @@ textarea.field__input { padding: 10px 12px; }
 .overview h1 { font-size: 34px; line-height: 1.1; }
 .overview h2 { font-size: 18px; }
 .overview__head { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between; }
+.overview__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .overview__title { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .overview__meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); align-items: center; }
 .overview__chip { padding: 2px 10px; border: 1px solid var(--border); border-radius: 12px; font-size: 12px; }

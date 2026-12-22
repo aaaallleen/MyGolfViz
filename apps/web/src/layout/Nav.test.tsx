@@ -28,10 +28,18 @@ describe('Nav (local build)', () => {
     expect(add).not.toHaveClass('fsa-btn--primary');
   });
 
-  test('keeps the order Sessions, Progression, Compare, Gapping, +, Help', () => {
+  test('keeps the order Sessions, Progression, Compare, Gapping, Explore, +, Help', () => {
     vi.stubEnv('VITE_APP_MODE', 'local');
     renderNav();
-    expect(navNames()).toEqual(['Sessions', 'Progression', 'Compare', 'Gapping', 'Load Session CSV', 'Help']);
+    expect(navNames()).toEqual(['Sessions', 'Progression', 'Compare', 'Gapping', 'Explore', 'Load Session CSV', 'Help']);
+  });
+
+  test('Explore links to /explore and is marked current there', () => {
+    vi.stubEnv('VITE_APP_MODE', 'local');
+    renderNav('/explore');
+    const link = screen.getByRole('link', { name: 'Explore' });
+    expect(link).toHaveAttribute('href', '/explore');
+    expect(link).toHaveAttribute('aria-current', 'page');
   });
 
   test('Gapping links to /gapping and is marked current there', () => {
@@ -80,5 +88,11 @@ describe('Nav (public build)', () => {
     renderNav('/');
     expect(navNames()).not.toContain('Gapping');
     expect(screen.queryByRole('link', { name: 'Gapping' })).not.toBeInTheDocument();
+  });
+
+  test('has no Explore item', () => {
+    vi.stubEnv('VITE_APP_MODE', 'public');
+    renderNav('/');
+    expect(navNames()).not.toContain('Explore');
   });
 });
