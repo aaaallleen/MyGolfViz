@@ -25,7 +25,7 @@ function prose(text: string): string {
 
 function heading(line: string): { level: number; title: string } | null {
   const m = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
-  return m ? { level: m[1].length, title: m[2] } : null;
+  return m?.[1] && m[2] ? { level: m[1].length, title: m[2] } : null;
 }
 
 /** The body after the heading `title` at `level`, up to the next heading of the same or a higher level. '' if missing. */
@@ -100,13 +100,13 @@ function anchors(text: string): Set<string> {
 
 /** Link and image targets: [text](target) and ![alt](target "title"). */
 function targets(text: string): string[] {
-  return [...prose(text).matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => m[1]);
+  return [...prose(text).matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => m[1] ?? '');
 }
 
 function missingTargets(text: string): string[] {
   return targets(text)
     .filter((t) => !/^(https?:|mailto:|#)/.test(t))
-    .filter((t) => !existsSync(resolve(dirname(MANUAL_PATH), decodeURIComponent(t.split('#')[0]))));
+    .filter((t) => !existsSync(resolve(dirname(MANUAL_PATH), decodeURIComponent(t.split('#')[0] ?? ''))));
 }
 
 function brokenAnchors(text: string): string[] {
