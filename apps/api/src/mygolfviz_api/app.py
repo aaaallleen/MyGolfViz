@@ -17,7 +17,7 @@ from .routers import imports as imports_router
 from .routers import library as library_router
 from .routers import sessions as sessions_router
 from .routers import shots as shots_router
-from .security import SecurityMiddleware
+from .security import SecurityMiddleware, token_cookie
 from .static import install_static
 from .storage import OriginalStore
 
@@ -104,6 +104,7 @@ def create_app(settings: Settings, on_migrating: Callable[[], None] | None = Non
         SecurityMiddleware,
         token=settings.token,
         allowed_hosts=settings.resolved_allowed_hosts(),
+        cookie_name=token_cookie(settings.port),
     )
 
     app.include_router(imports_router.router)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import type { ProgressionShot } from '@fsa/analytics';
@@ -8,6 +8,7 @@ import type { SessionRow, TargetRange } from '../api';
 import { AddTileMenu } from './AddTileMenu';
 import { MetricTile, TileControls } from './MetricTile';
 import { ScopeBar } from './ScopeBar';
+import { serialSaver } from './serialSaver';
 import {
   DEFAULT_SCOPE, parseScope, resolveClub, SCOPE_KEY, scopeLine, sessionsForClub, shotsQueryIds, toProgressionShot, type Scope,
 } from './scope';
@@ -33,9 +34,22 @@ export default function ProgressionPage() {
   const [rangeBusy, setRangeBusy] = useState<ReadonlySet<string>>(new Set());
   // The latest shots answer. Its key differs from the current one while a new answer loads; it stays on screen, dimmed.
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  // The last layout the server confirmed, and the one save in flight (a newer change waits as `queued`).
+  // The last layout the server confirmed. Layout and scope each save one at a time; a newer change waits.
   const confirmedLayout = useRef<TileId[]>([]);
-  const layoutSave = useRef<{ inFlight: boolean; queued: TileId[] | null }>({ inFlight: false, queued: null });
+  const [saveLayout] = useState(() => serialSaver<TileId[]>((next) => api.putSetting(LAYOUT_KEY, { tiles: next }), {
+    onSaved: (next) => { confirmedLayout.current = next; },
+    onFailed: () => {
+      setLayout(confirmedLayout.current);
+      toast.error("Couldn't save the dashboard");
+    },
+  }));
+  // As before, a scope that fails to save isn't rolled back: the choice applies for this visit.
+  const [saveScope] = useState(() => serialSaver<Scope>((next) => api.putSetting(SCOPE_KEY, next), {
+    onFailed: () => toast.error("Couldn't save the dashboard"),
+  }));
+  // After a move or remove: the controls to focus once the new layout is on screen, by label, first usable one wins.
+  const pendingFocus = useRef<string[] | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // The key whose shots failed to load; the scope bar stays so the user can change scope or retry.
@@ -87,40 +101,41 @@ export default function ProgressionPage() {
   }, [key, attempt, shotsAttempt]);
 
   const changeScope = (next: Scope) => {
-    // The choice applies for this visit even when saving it fails.
     setScope(next);
-    api.putSetting(SCOPE_KEY, next).catch(() => toast.error("Couldn't save the dashboard"));
+    saveScope(next);
   };
 
-  const sendLayout = (next: TileId[]) => {
-    const save = layoutSave.current;
-    save.inFlight = true;
-    api.putSetting(LAYOUT_KEY, { tiles: next })
-      .then(
-        () => { confirmedLayout.current = next; },
-        () => {
-          // A newer change is waiting and supersedes this one; only its outcome counts.
-          if (save.queued) return;
-          setLayout(confirmedLayout.current);
-          toast.error("Couldn't save the dashboard");
-        },
-      )
-      .finally(() => {
-        const queued = save.queued;
-        save.queued = null;
-        if (queued) sendLayout(queued);
-        else save.inFlight = false;
-      });
-  };
-  /**
-   * Shows the change at once (tiles glide to their new places) and saves it; one save at a time, so the server keeps
-   * the newest layout.
-   */
+  /** Shows the change at once (tiles glide to their new places) and saves it. */
   const changeLayout = (next: TileId[]) => {
     withViewTransition(() => setLayout(next));
-    if (layoutSave.current.inFlight) layoutSave.current.queued = next;
-    else sendLayout(next);
+    saveLayout(next);
   };
+  /** Moves a tile; focus stays on the same button, or the other move button once the tile reaches an end. */
+  const moveAndFocus = (id: TileId, delta: -1 | 1) => {
+    const t = tileDef(id).title;
+    const [same, other] = delta < 0 ? ['earlier', 'later'] : ['later', 'earlier'];
+    pendingFocus.current = [`Move ${t} ${same}`, `Move ${t} ${other}`];
+    changeLayout(moveTile(layout, id, delta));
+  };
+  /** Removes a tile; focus goes to the next tile's Remove, else the previous tile's, else Add tile. */
+  const removeAndFocus = (id: TileId) => {
+    const i = layout.indexOf(id);
+    const near = [layout[i + 1], layout[i - 1]].filter((x): x is TileId => x !== undefined);
+    pendingFocus.current = [...near.map((x) => `Remove ${tileDef(x).title}`), 'Add tile'];
+    changeLayout(layout.filter((x) => x !== id));
+  };
+  // Moving a focused node in the DOM drops its focus, and a removed tile takes its focus with it.
+  useLayoutEffect(() => {
+    const want = pendingFocus.current;
+    if (!want || !root.current) return;
+    pendingFocus.current = null;
+    const buttons = [...root.current.querySelectorAll('button')].filter((b) => !b.disabled);
+    const name = (b: HTMLButtonElement) => b.getAttribute('aria-label') ?? b.textContent?.trim();
+    for (const label of want) {
+      const b = buttons.find((x) => name(x) === label);
+      if (b) { b.focus(); return; }
+    }
+  }, [layout]);
 
   /** Puts `range` (or none) in place of the club + metric's range on screen. */
   const placeRange = (club: string, metric: string, range: TargetRange | null) =>
@@ -185,7 +200,7 @@ export default function ProgressionPage() {
   const busy = loaded !== null && loaded.key !== key;
   const addTile = <AddTileMenu layout={layout} onAdd={(id) => changeLayout([...layout, id])} />;
   return (
-    <div className="prog">
+    <div className="prog" ref={root}>
       <h1>Progression</h1>
       <ScopeBar
         rows={rows}
@@ -220,8 +235,8 @@ export default function ProgressionPage() {
                   title={def.title}
                   first={i === 0}
                   last={i === layout.length - 1}
-                  onMove={(delta) => changeLayout(moveTile(layout, id, delta))}
-                  onRemove={() => changeLayout(layout.filter((x) => x !== id))}
+                  onMove={(delta) => moveAndFocus(id, delta)}
+                  onRemove={() => removeAndFocus(id)}
                 />
               );
               if (def.kind === 'metric' || def.kind === 'accuracy' || def.kind === 'variation') {

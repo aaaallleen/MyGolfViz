@@ -3,7 +3,10 @@ import { HEAD_SPECS, type HeadSpec } from './heads/specs';
 import { bodySilhouette, faceOutline, scoreLines, type Pt } from './heads/shape';
 import { BALL, BALL_EDGE, BORDER, CLUB, FACE_FILL, FONT, INK, MUTED, SURFACE } from './theme';
 
-/** One shot's strike, drawn as a dot in its own colour with its letter inside. */
+/**
+ * One shot's strike, drawn as a dot in its own colour with its letter inside. `id` must be unique among the marks: it
+ * is the React key and the dot's data-shot-id.
+ */
 export interface FaceImpactMark { id: string; label: string; letter: string; color: string; x: number; y: number }
 
 export interface FaceImpactDiagramProps {
@@ -33,11 +36,30 @@ function drawingFor(category: ClubCategory): HeadDrawing {
 }
 const loop = (pts: Pt[], at: (p: Pt) => string) => `${pts.map((p, i) => `${i ? 'L' : 'M'}${at(p)}`).join(' ')} Z`;
 
+/** Dot radii: a Compare mark, the Inspector's shot, and its fainter other shots. */
+const R_MARK = 9, R_SELECTED = 7, R_OTHER = 5;
+const OFF_GRID = 'Dots at the edge struck beyond the grid';
+const finitePoint = (p: { x: number; y: number }) => Number.isFinite(p.x) && Number.isFinite(p.y);
+const clampTo = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v));
+/** A strike in inches, moved onto the drawing's edge if it lies beyond it, so a dot of radius r is drawn whole. */
+function onDrawing(p: { x: number; y: number }, r: number): { x: number; y: number; clamped: boolean } {
+  const x = clampTo(p.x, (CX - r) / PX_PER_IN), y = clampTo(p.y, (CY - r) / PX_PER_IN);
+  return { x, y, clamped: x !== p.x || y !== p.y };
+}
+
 const CATEGORY_NAME: Record<ClubCategory, string> = { driver: 'Driver', wood: 'Wood', hybrid: 'Hybrid', iron: 'Iron' };
 
 /** Face-on view. Right-handed: toe on the viewer's left, so +lateral (toe) plots left. Left-handed mirrors. */
-export function FaceImpactDiagram({ category, handedness, selected = null, others = [], showOthers = false, marks = [] }: FaceImpactDiagramProps) {
+export function FaceImpactDiagram({ category, handedness, selected: selectedIn = null, others: othersIn = [], showOthers = false, marks: marksIn = [] }: FaceImpactDiagramProps) {
   const { spec, face, lines, body } = drawingFor(category);
+  // A value that isn't a finite number has no place on the face: it is neither drawn nor named.
+  const marks = marksIn.filter(finitePoint);
+  const selected = selectedIn && finitePoint(selectedIn) ? selectedIn : null;
+  const others = othersIn.filter(finitePoint);
+  const markAt = marks.map((m) => ({ m, at: onDrawing(m, R_MARK) }));
+  const selectedAt = selected ? onDrawing(selected, R_SELECTED) : null;
+  const othersAt = showOthers ? others.map((p) => onDrawing(p, R_OTHER)) : [];
+  const offGrid = markAt.some((d) => d.at.clamped) || (selectedAt?.clamped ?? false) || othersAt.some((p) => p.clamped);
   const side = handedness === 'right' ? 1 : -1; // +1: toe on the left
   const px = (x: number) => CX - side * x * PX_PER_IN;
   const py = (y: number) => CY - y * PX_PER_IN;
@@ -60,7 +82,8 @@ export function FaceImpactDiagram({ category, handedness, selected = null, other
       : selected
         ? ` This shot struck ${struck(selected)}.`
         : ' No impact location measured for this shot.') +
-    (showOthers && others.length ? ` Fainter dots show ${others.length} other shots.` : '');
+    (showOthers && others.length ? ` Fainter dots show ${others.length} other ${others.length === 1 ? 'shot' : 'shots'}.` : '') +
+    (offGrid ? ` ${OFF_GRID}.` : '');
 
   return (
     <div className="fsa-face-impact">
@@ -83,19 +106,24 @@ export function FaceImpactDiagram({ category, handedness, selected = null, other
         <line data-role="face-center-h" x1={0} y1={CY} x2={W} y2={CY} stroke={MUTED} strokeWidth={1.5} strokeDasharray="6 6" />
         {showOthers && (
           <g fill={CLUB} fillOpacity={0.45}>
-            {others.map((p, i) => <circle key={i} data-role="other-impact" cx={px(p.x)} cy={py(p.y)} r={5} />)}
+            {othersAt.map((p, i) => <circle key={i} data-role="other-impact" cx={px(p.x)} cy={py(p.y)} r={R_OTHER} />)}
           </g>
         )}
-        {selected && (
-          <circle data-role="selected-impact" cx={px(selected.x)} cy={py(selected.y)} r={7} fill={BALL} stroke={BALL_EDGE} strokeWidth={2} />
+        {selectedAt && (
+          <circle data-role="selected-impact" data-clamped={selectedAt.clamped || undefined} cx={px(selectedAt.x)} cy={py(selectedAt.y)}
+            r={R_SELECTED} fill={BALL} stroke={BALL_EDGE} strokeWidth={2} strokeDasharray={selectedAt.clamped ? '3 2' : undefined} />
         )}
-        {[...marks].reverse().map((m) => (
-          <g key={m.id} data-role="impact-mark" data-shot-id={m.id}>
-            <circle cx={px(m.x)} cy={py(m.y)} r={9} fill={m.color} stroke={BALL_EDGE} strokeWidth={2} />
-            <text x={px(m.x)} y={py(m.y)} textAnchor="middle" dominantBaseline="central" fill={BALL_EDGE}
+        {[...markAt].reverse().map(({ m, at: p }) => (
+          <g key={m.id} data-role="impact-mark" data-shot-id={m.id} data-clamped={p.clamped || undefined}>
+            <circle cx={px(p.x)} cy={py(p.y)} r={R_MARK} fill={m.color} stroke={BALL_EDGE} strokeWidth={2}
+              strokeDasharray={p.clamped ? '3 2' : undefined} />
+            <text x={px(p.x)} y={py(p.y)} textAnchor="middle" dominantBaseline="central" fill={BALL_EDGE}
               fontSize={11} fontWeight={700} fontFamily={FONT} pointerEvents="none">{m.letter}</text>
           </g>
         ))}
+        {offGrid && (
+          <text data-role="off-grid-note" x={CX} y={20} textAnchor="middle" fill={MUTED} fontSize={12} fontFamily={FONT}>{OFF_GRID}</text>
+        )}
         <g fill={MUTED} fontSize={12} fontFamily={FONT}>
           <text data-role="toe-label" x={toeX} y={H - 12} textAnchor={anchor(toeX)}>Toe</text>
           <text data-role="heel-label" x={heelX} y={H - 12} textAnchor={anchor(heelX)}>Heel</text>

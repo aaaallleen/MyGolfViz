@@ -1,8 +1,8 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { apiProxy } from './devProxy';
 
 export default defineConfig(({ mode }) => {
-  const token = process.env.MYGOLFVIZ_TOKEN;
   return {
     plugins: [react()],
     base: process.env.PAGES_BASE ?? '/',
@@ -10,13 +10,7 @@ export default defineConfig(({ mode }) => {
     server:
       mode === 'localapp'
         ? {
-            proxy: {
-              '/api': {
-                target: `http://127.0.0.1:${process.env.MYGOLFVIZ_PORT ?? 8765}`,
-                changeOrigin: true,
-                ...(token ? { headers: { 'X-MyGolfViz-Token': token } } : {}),
-              },
-            },
+            proxy: { '/api': apiProxy(process.env.MYGOLFVIZ_TOKEN, process.env.MYGOLFVIZ_PORT ?? 8765) },
           }
         : undefined,
   };

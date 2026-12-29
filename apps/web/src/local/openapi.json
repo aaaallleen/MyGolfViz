@@ -79,6 +79,11 @@
           "count": {
             "title": "Count",
             "type": "integer"
+          },
+          "excluded": {
+            "default": 0,
+            "title": "Excluded",
+            "type": "integer"
           }
         },
         "required": [
@@ -252,7 +257,14 @@
             "type": "array"
           },
           "session": {
-            "$ref": "#/components/schemas/SessionRow"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

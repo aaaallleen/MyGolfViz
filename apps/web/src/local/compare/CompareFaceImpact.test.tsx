@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { MEASUREMENT_KEYS, type Measurements, type Shot } from '@fsa/domain';
 import { CompareFaceImpact, faceGroups } from './CompareFaceImpact';
 import type { Slot } from './compareState';
@@ -47,8 +47,12 @@ test('no shot has impact data: heading and notes only', () => {
   expect(screen.getByText('Shot B has no impact location')).toBeInTheDocument();
 });
 
-test('the same shot in two slots draws two dots, A on top', () => {
-  render(<CompareFaceImpact handedness="right" shots={[s('A', 'Driver', 0.2, 0.1), s('B', 'Driver', 0.2, 0.1)]} />);
+test('the same shot in two slots draws two dots, A on top, with no key clash', () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const one = s('A', 'Driver', 0.2, 0.1).shot;
+  render(<CompareFaceImpact handedness="right" shots={[{ slot: 'A', shot: one }, { slot: 'B', shot: one }]} />);
+  expect(errors).not.toHaveBeenCalled();
+  errors.mockRestore();
   expect(markIds()).toEqual(['B', 'A']);
   expect(screen.getByText('Shot A 0.20 in toe · 0.10 in high')).toBeInTheDocument();
   expect(screen.getByText('Shot B 0.20 in toe · 0.10 in high')).toBeInTheDocument();
@@ -58,6 +62,9 @@ test('left-handed: the face is mirrored, toe on the right', () => {
   const { container } = render(<CompareFaceImpact handedness="left" shots={[s('A', 'Driver', 0.5, 0), s('B', 'Driver', 0.2, 0)]} />);
   const x = (r: string) => Number(container.querySelector(`[data-role="${r}"]`)!.getAttribute('x'));
   expect(x('toe-label')).toBeGreaterThan(x('heel-label'));
+  // B struck 0.2 in toward the toe, so its dot sits right of centre on a left-handed face.
+  const centre = Number(container.querySelector('[data-role="face-center"]')!.getAttribute('x1'));
+  expect(Number(container.querySelector('[data-shot-id="B"] circle')!.getAttribute('cx'))).toBeGreaterThan(centre);
 });
 
 test('a wedge and an iron share the iron face', () => {
@@ -71,11 +78,21 @@ test('each dot and readout swatch uses its slot colour', () => {
   const fill = (id: string) => document.querySelector(`[data-role="impact-mark"][data-shot-id="${id}"] circle`)!.getAttribute('fill');
   expect(fill('B')).toBe('#C08CFF');
   expect(fill('A')).not.toBe(fill('B'));
+  const swatches = [...document.querySelectorAll<HTMLElement>('.compare-readout__swatch')];
+  expect(swatches[1]).toHaveStyle({ backgroundColor: '#C08CFF' });
+  expect(swatches[0]).toHaveStyle({ backgroundColor: fill('A')! });
 });
 
-test('faceGroups orders groups by earliest slot and keeps input order inside', () => {
+test('faceGroups orders groups by earliest slot, and slot order inside', () => {
   const g = faceGroups([s('A', 'Driver', 0, 0), s('B', '7 Iron', 0, 0), s('C', 'Driver', 0, 0), s('D', '7 Iron', null, 0)]);
   expect(g.map((x) => [x.category, x.shots.map((y) => y.slot)])).toEqual([['driver', ['A', 'C']], ['iron', ['B']]]);
+});
+
+test("faceGroups sorts a face's shots by slot, so A is drawn on top whatever order they come in", () => {
+  const g = faceGroups([s('B', 'Driver', 0.1, 0), s('A', 'Driver', 0.2, 0)]);
+  expect(g[0]!.shots.map((x) => x.slot)).toEqual(['A', 'B']);
+  render(<CompareFaceImpact handedness="right" shots={[s('B', 'Driver', 0.1, 0), s('A', 'Driver', 0.2, 0)]} />);
+  expect(markIds()).toEqual(['B', 'A']);
 });
 
 test('faceGroups puts a head type first when its earliest shot is A, even listed later', () => {

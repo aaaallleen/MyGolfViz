@@ -10,14 +10,19 @@ export const HOLE_FACTOR = 1.75;
 export type GappingBasis = 'session' | 'latest' | 'last3' | 'last10' | 'all';
 export interface GappingSession {
   id: string; date: string; createdAt: string;
-  clubs: readonly { club: string; count: number }[];
+  /** Shots per club in the session; `excluded` of them excluded (absent: none). */
+  clubs: readonly { club: string; count: number; excluded?: number }[];
 }
 
-/** Club to its session ids, oldest first. Clubs with no shots in a session skip it. */
+/**
+ * Club to its session ids, oldest first. A club skips a session with none of its shots, and under Stock only one where
+ * every shot of the club was excluded, so its last N are N sessions with shots to use.
+ */
 export function gappingSessions(
-  sessions: readonly GappingSession[], basis: GappingBasis, sessionId: string | null,
+  sessions: readonly GappingSession[], basis: GappingBasis, sessionId: string | null, shots: ShotsChoice = 'all',
 ): Map<string, string[]> {
   const ordered = orderSessions(sessions);
+  const has = (c: GappingSession['clubs'][number]) => (shots === 'stock' ? c.count - (c.excluded ?? 0) : c.count) > 0;
   const out = new Map<string, string[]>();
   const add = (club: string, id: string) => {
     const list = out.get(club);
@@ -25,12 +30,12 @@ export function gappingSessions(
     else out.set(club, [id]);
   };
   const single = (s: GappingSession | undefined) => {
-    for (const c of s?.clubs ?? []) if (c.count > 0) add(c.club, s!.id);
+    for (const c of s?.clubs ?? []) if (has(c)) add(c.club, s!.id);
   };
   if (basis === 'latest') single(ordered[ordered.length - 1]);
   else if (basis === 'session') single(ordered.find((s) => s.id === sessionId) ?? ordered[ordered.length - 1]);
   else {
-    for (const s of ordered) for (const c of s.clubs) if (c.count > 0) add(c.club, s.id);
+    for (const s of ordered) for (const c of s.clubs) if (has(c)) add(c.club, s.id);
     const keep = basis === 'last3' ? 3 : basis === 'last10' ? 10 : Infinity;
     for (const [club, ids] of out) out.set(club, ids.slice(-keep));
   }

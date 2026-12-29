@@ -75,6 +75,12 @@ export async function trackCspViolations(page: Page): Promise<void> {
 /** The violations seen so far on `page`. */
 export const cspViolations = (page: Page): string[] => csp.get(page) ?? [];
 
+/** Saves a setting through the API with the page's sign-in cookie, as the app would. */
+export async function putSetting(page: Page, key: string, value: unknown): Promise<void> {
+  const r = await page.request.put(`/api/v1/settings/${key}`, { data: { value } });
+  expect(r.ok(), `PUT /settings/${key}: ${r.status()}`).toBe(true);
+}
+
 /** Signs in with the test token: the backend sets the cookie and sends the browser to the library. */
 export async function signIn(page: Page): Promise<void> {
   await page.goto('/?token=e2e');

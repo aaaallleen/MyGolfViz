@@ -14,8 +14,8 @@ import { ShotPicker } from './ShotPicker';
 
 const session = (o: Partial<SessionRow> & { id: string }): SessionRow =>
   ({ name: o.id, date: '2026-11-01', notes: '', handedness: 'right', createdAt: '2026-11-01T10:00:00Z', updatedAt: '', shotCount: 3, fileCount: 1, clubs: [], ...o }) as SessionRow;
-const later = session({ id: 'later', name: 'Later', date: '2026-11-07', fileCount: 2, clubs: [{ club: '7 Iron', count: 1 }, { club: 'Driver', count: 2 }] });
-const earlier = session({ id: 'earlier', name: 'Earlier', date: '2026-10-01', fileCount: 1, clubs: [{ club: 'Driver', count: 1 }] });
+const later = session({ id: 'later', name: 'Later', date: '2026-11-07', fileCount: 2, clubs: [{ club: '7 Iron', count: 1, excluded: 0 }, { club: 'Driver', count: 2, excluded: 0 }] });
+const earlier = session({ id: 'earlier', name: 'Earlier', date: '2026-10-01', fileCount: 1, clubs: [{ club: 'Driver', count: 1, excluded: 0 }] });
 
 const shot = (id: string, importId: string, club: string, sourceRow: number, carry: number, speed: number, excluded = false): ShotOut =>
   ({ id, importId, club, sourceRow, excluded, shotLabel: '1', shotType: null, mode: null, location: null, raw: {}, flags: [], m: { carry, clubSpeed: speed } }) as unknown as ShotOut;

@@ -20,6 +20,16 @@ describe('trajectoryCurve', () => {
     expect(deg(Math.atan2(c.p1[1], c.p1[0]))).toBeCloseTo(19.1, 1);
     expect(deg(Math.atan2(c.p2[1], c.p3[0] - c.p2[0]))).toBeCloseTo(54.6, 1);
   });
+  test('null when the apex is 0 or below: no flight to draw', () => {
+    const shot = fixtureShots(SEPT_19_2022).find((s) => s.sourceRow === 2)!;
+    expect(trajectoryCurve({ ...shot, m: { ...shot.m, height: 0 } })).toBeNull();
+    expect(trajectoryCurve({ ...shot, m: { ...shot.m, height: -3 } })).toBeNull();
+  });
+  test('null when a value is absent or not a number, never a curve of NaN', () => {
+    const shot = fixtureShots(SEPT_19_2022).find((s) => s.sourceRow === 2)!;
+    expect(trajectoryCurve({ ...shot, m: { ...shot.m, launchV: undefined as unknown as null } })).toBeNull();
+    expect(trajectoryCurve({ ...shot, m: { ...shot.m, carry: Number.NaN } })).toBeNull();
+  });
   test('null when descentV is null', () => {
     const shot = fixtureShots(SEPT_19_2022).find((s) => s.sourceRow === 2)!;
     expect(trajectoryCurve({ ...shot, m: { ...shot.m, descentV: null } })).toBeNull();

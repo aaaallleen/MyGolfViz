@@ -1,4 +1,4 @@
-import { orderSessions, type GappingBasis, type ShotsChoice } from '@fsa/analytics';
+import type { GappingBasis, ShotsChoice } from '@fsa/analytics';
 import { formatSessionDate } from '@fsa/domain';
 
 export interface GappingScope { basis: GappingBasis; sessionId: string | null; shots: ShotsChoice }
@@ -23,10 +23,10 @@ type Dated = { id: string; date: string; createdAt: string };
 /**
  * The one session a Latest or Selected session basis uses: the picked one while it still exists, else the
  * newest (the same fallback `gappingSessions` applies). Null for the per-club bases or an empty library.
+ * `ordered` is the sessions oldest first, as `orderSessions` gives them.
  */
-export function chosenSession<T extends Dated>(rows: readonly T[], scope: GappingScope): T | null {
+export function chosenSession<T extends Dated>(ordered: readonly T[], scope: GappingScope): T | null {
   if (scope.basis !== 'session' && scope.basis !== 'latest') return null;
-  const ordered = orderSessions(rows);
   const latest = ordered[ordered.length - 1] ?? null;
   if (scope.basis === 'latest') return latest;
   return ordered.find((s) => s.id === scope.sessionId) ?? latest;

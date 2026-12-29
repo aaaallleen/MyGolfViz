@@ -39,13 +39,28 @@ const same = (a: Pos | null, b: Pos) => a !== null && a.i === b.i && a.j === b.j
 /**
  * A problem's matrix as a table: inputs across, outcomes down, one button per pair. One tab stop; arrow keys move
  * between cells (skipping a measurement against itself), Home and End go to the row's ends, Enter or Space opens.
+ * The tooltip follows the pointer while it is on a cell, else keyboard focus; Escape hides it until either moves.
+ * Positions belong to one set of inputs and outcomes: another set starts afresh.
  */
 export function ProblemMatrix({ titleId, inputs, outcomes, cells, onOpen }: ProblemMatrixProps) {
   const cols = inputs.length;
   const rows = outcomes.length;
   const [moved, setMoved] = useState<Pos | null>(null);
-  const [tip, setTip] = useState<Pos | null>(null);
+  const [hover, setHover] = useState<Pos | null>(null);
+  const [focus, setFocus] = useState<Pos | null>(null);
+  const [dismissed, setDismissed] = useState(false);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // Another problem's inputs and outcomes: forget the old positions (set during render, so no stale frame).
+  const sig = `${inputs.map((c) => c.key).join(',')}|${outcomes.map((o) => o.key).join(',')}`;
+  const [seen, setSeen] = useState(sig);
+  if (seen !== sig) {
+    setSeen(sig);
+    setMoved(null);
+    setHover(null);
+    setFocus(null);
+    setDismissed(false);
+  }
+  const tip = dismissed ? null : hover ?? focus;
 
   const at = (i: number, j: number): MatrixCellView | null =>
     i >= 0 && i < rows && j >= 0 && j < cols ? cells[i * cols + j] ?? null : null;
@@ -76,6 +91,7 @@ export function ProblemMatrix({ titleId, inputs, outcomes, cells, onOpen }: Prob
       case 'ArrowUp': next = step(p, -1, 0); break;
       case 'Home': next = rowEnd(p.i, false); break;
       case 'End': next = rowEnd(p.i, true); break;
+      case 'Escape': setDismissed(true); return;
       default: return;
     }
     e.preventDefault();
@@ -124,17 +140,17 @@ export function ProblemMatrix({ titleId, inputs, outcomes, cells, onOpen }: Prob
                     style={cell.fill ? ({ '--cell-fill': cell.fill } as CSSProperties) : undefined}
                     onClick={() => onOpen(cell.input, cell.outcome)}
                     onKeyDown={(e) => onKeyDown(e, p)}
-                    onFocus={() => { setMoved(p); setTip(p); }}
-                    onBlur={() => setTip((t) => (same(t, p) ? null : t))}
-                    onMouseEnter={() => setTip(p)}
-                    onMouseLeave={() => setTip((t) => (same(t, p) ? null : t))}
+                    onFocus={() => { setMoved(p); setFocus(p); setDismissed(false); }}
+                    onBlur={() => setFocus((f) => (same(f, p) ? null : f))}
+                    onMouseEnter={() => { setHover(p); setDismissed(false); }}
+                    onMouseLeave={() => setHover((h) => (same(h, p) ? null : h))}
                   >
                     <span className="explore-matrix__r">{cell.text}</span>
                     <span className="explore-matrix__sub">{cell.sub}</span>
                     {cell.key && <span className="explore-matrix__star" aria-hidden="true">★</span>}
                   </button>
                   {same(tip, p) && (
-                    <div className="explore-matrix__tip" data-role="tooltip" aria-hidden="true">
+                    <div className="explore-matrix__tip" data-role="tooltip" aria-hidden="true" data-align={j === cols - 1 ? 'end' : undefined}>
                       {cell.tooltip.map((line, k) => <span key={k}>{line}</span>)}
                     </div>
                   )}

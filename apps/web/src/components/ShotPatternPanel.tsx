@@ -16,10 +16,18 @@ const PHONE_WIDTH = 420;
 
 function ellipseCaption(groups: readonly ClubGroup[], mode: LandingMode): string {
   const withEllipse = groups.filter((g) => g.stats.ellipse);
-  if (withEllipse.length === 0) return `Ellipse needs at least 3 shots with lateral and ${mode} values.`;
+  const without = groups.filter((g) => !g.stats.ellipse && g.stats.points.length > 0);
+  // 3 or more shots and still no ellipse: they lie in a line, so there is no area to draw.
+  const inLine = without.some((g) => g.stats.points.length >= 3);
+  const few = without.some((g) => g.stats.points.length < 3);
+  if (withEllipse.length === 0) {
+    return inLine && !few
+      ? 'No ellipse: the shots lie in a line.'
+      : `Ellipse needs at least 3 shots with lateral and ${mode} values${inLine ? ', not all in a line' : ''}.`;
+  }
   const inside = withEllipse.reduce((n, g) => n + g.stats.observedInside, 0);
   const n = withEllipse.reduce((k, g) => k + g.stats.points.length, 0);
-  const missing = groups.some((g) => !g.stats.ellipse && g.stats.points.length > 0) ? ' Clubs with fewer than 3 shots have no ellipse.' : '';
+  const missing = (few ? ' Clubs with fewer than 3 shots have no ellipse.' : '') + (inLine ? ' Clubs whose shots lie in a line have no ellipse.' : '');
   if (withEllipse[0]!.stats.kind === 'all') {
     return `Every-shot ellipse per club · the 1σ ellipse's shape, enlarged until every shot is inside · observed: ${inside} of ${n} shots inside. Cross: each club's mean landing.${missing}`;
   }

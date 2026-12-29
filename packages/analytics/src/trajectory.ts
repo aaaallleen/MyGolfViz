@@ -6,11 +6,14 @@ export interface TrajectoryCurve {
 }
 
 const rad = (d: number) => (d * Math.PI) / 180;
+const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** Illustrative cubic Bezier (yards) from carry, apex height, launch and descent angles. */
 export function trajectoryCurve(shot: Shot): TrajectoryCurve | null {
   const { carry: c, height, launchV, descentV } = shot.m;
-  if (c === null || height === null || launchV === null || descentV === null) return null;
+  if (!finite(c) || !finite(height) || !finite(launchV) || !finite(descentV)) return null;
+  // An apex at or below the ground is no flight to draw: it would come out flat or upside down.
+  if (height <= 0) return null;
   const h = height / 3;
   const y1 = c * Math.sin(rad(launchV));
   const y2 = c * Math.sin(rad(descentV));

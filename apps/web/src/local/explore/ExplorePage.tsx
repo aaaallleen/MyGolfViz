@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
-import { correlate, finiteValue, movesWith, pairsOf, pickShots, spearman } from '@fsa/analytics';
+import { correlate, finiteValue, movesWith, pairsOf, pickShots, spearman, summarize } from '@fsa/analytics';
 import { fieldDef, formatMeasurement, formatSessionDate, MEASUREMENT_KEYS, type MeasurementKey } from '@fsa/domain';
 import { Button, EmptyState, SegmentedControl, SelectField } from '@fsa/ui';
 import { CLUB, metricScale, ScatterPlot, sessionColor, type MetricScale, type ScatterPoint } from '@fsa/visualizations';
@@ -14,13 +14,13 @@ import { resolveClub, scopeLine, sessionsForClub, shotsQueryIds } from '../progr
 import { ExploreMatrix } from './ExploreMatrix';
 import { ExploreNumbers } from './ExploreNumbers';
 import {
-  brushPicked, defaultClub, LIST_SECTIONS, parseView, PRESETS, presetOf, rememberedView, rememberView, toExploreShot, togglePicked,
+  brushPicked, exploreClub, LIST_SECTIONS, parseView, PRESETS, presetOf, rememberedView, rememberView, toExploreShot, togglePicked,
   toScope, viewSearch, withScope, type ExploreShot, type ExploreShow, type ExploreView,
 } from './exploreView';
 import { MovesWithList } from './MovesWithList';
 import { PROBLEMS, type ProblemId } from './problems';
 import { ShotMenu, type MenuAnchor } from './ShotMenu';
-import { basisLine, countLine, metricName, tickText, trendStep } from './words';
+import { basisLine, countLine, metricName, tickText, trendStep, undrawnLine } from './words';
 import './explore.css';
 
 const isUnauthorised = (e: unknown) => e instanceof api.ApiError && e.status === 401;
@@ -67,7 +67,7 @@ export default function ExplorePage() {
     return () => { live = false; };
   }, [attempt]);
 
-  const club = rows ? resolveClub(toScope({ ...view, club: view.club ?? defaultClub(rows) }), rows) : null;
+  const club = rows ? resolveClub(toScope({ ...view, club: exploreClub(view.club, rows) }), rows) : null;
   const scope = toScope({ ...view, club });
   const shown = useMemo(() => (rows && club ? sessionsForClub(rows, club, scope) : []), [rows, club, scope.last, scope.picked?.join(',')]);
   const shownIds = shown.map((s) => s.id);
@@ -88,6 +88,28 @@ export default function ExplorePage() {
     return () => { live = false; };
     // `key` covers the club and the shown session ids.
   }, [key, shotsAttempt]);
+
+  // Picks last until Clear, or until their shot is no longer loaded (another club, or sessions without it). Another
+  // pair, Stock only or an exclusion only hides them: they come back on a view that has them.
+  const loadedIds = loaded ? loaded.shots.map((s) => s.id).join(',') : null;
+  useEffect(() => {
+    if (!loaded) return;
+    const ids = new Set(loaded.shots.map((s) => s.id));
+    setPicked((cur) => {
+      const kept = cur.filter((id) => ids.has(id));
+      return kept.length === cur.length ? cur : kept;
+    });
+  }, [loadedIds]);
+
+  // A matrix cell opens the plot; the cell is gone, so focus goes to the Show control rather than the page.
+  const focusShow = useRef(false);
+  const controls = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusShow.current || view.show !== 'plot') return;
+    focusShow.current = false;
+    controls.current?.querySelector<HTMLElement>('[aria-label="Show"] [aria-pressed="true"]')?.focus();
+  }, [view.show]);
 
   // Remember what's shown for the Explore tab.
   useEffect(() => {
@@ -159,7 +181,7 @@ export default function ExplorePage() {
   const preset = presetOf(view.x, view.y);
 
   return (
-    <div className="explore">
+    <div className="explore" ref={root}>
       <h1>Explore</h1>
       <ScopeBar
         rows={rows}
@@ -171,7 +193,7 @@ export default function ExplorePage() {
         lineStale={busy}
         showBand={false}
       />
-      <div className="explore-controls">
+      <div className="explore-controls" ref={controls}>
         <SegmentedControl<ExploreShow> label="Show" options={SHOW_OPTIONS} value={view.show} onChange={(show) => go({ ...base, show })} />
         {view.show === 'matrix' && (
           <SegmentedControl<ProblemId> label="Problem" options={PROBLEM_OPTIONS} value={view.problem} onChange={(problem) => go({ ...base, problem })} />
@@ -201,7 +223,7 @@ export default function ExplorePage() {
         />
       ) : loaded && view.show === 'matrix' ? (
         <ExploreMatrix view={view} shots={shots} busy={busy} picked={picked} setPicked={setPicked}
-          onOpen={(x, y) => go({ ...base, x, y, show: 'plot' })} />
+          onOpen={(x, y) => { focusShow.current = true; go({ ...base, x, y, show: 'plot' }); }} />
       ) : loaded && (
         <ExploreBody view={view} sessions={loaded.sessions} shots={shots} busy={busy} picked={picked} setPicked={setPicked}
           onMenu={(id, anchor) => setMenu({ id, anchor })} />
@@ -211,6 +233,7 @@ export default function ExplorePage() {
         anchor={menuShot ? menu!.anchor : null}
         onClose={() => setMenu(null)}
         onSetExcluded={(excluded) => { if (menuShot) setExcluded(menuShot, excluded); setMenu(null); }}
+        fallbackFocus={() => root.current?.querySelector<HTMLElement>('.explore-plot [role="button"][tabindex="0"]') ?? null}
         onInspect={() => {
           if (!menuShot) return;
           setMenu(null);
@@ -237,15 +260,9 @@ function ExploreBody({ view, sessions, shots, busy, picked, setPicked, onMenu }:
   const pairs = pairsOf(scoped, x, y);
   const pairById = new Map(pairs.map((p) => [p.id, p]));
   const drawn = scoped.filter((s) => pairById.has(s.id));
-  // A picked shot that is no longer drawn (another Y, Stock only, excluded) leaves the pick.
+  // The picked shots drawn here; the rest (another pair, Stock only, excluded) stay picked for when they're drawn again.
   const active = picked.filter((id) => pairById.has(id));
-  const drawnKey = drawn.map((s) => s.id).join(',');
-  useEffect(() => {
-    setPicked((cur) => {
-      const kept = cur.filter((id) => pairById.has(id));
-      return kept.length === cur.length ? cur : kept;
-    });
-  }, [drawnKey]);
+  const undrawn = picked.length - active.length;
 
   const xLabel = fieldDef(x).label, yLabel = fieldDef(y).label;
   const count = <p className="explore-count">{countLine(drawn.length, scoped.length)}</p>;
@@ -263,8 +280,9 @@ function ExploreBody({ view, sessions, shots, busy, picked, setPicked, onMenu }:
   const basisPairs = basis.map((s) => pairById.get(s.id)!);
   const corr = correlate(basisPairs);
   const xs = basisPairs.map((p) => p.x);
-  const trend = corr.slope !== null && corr.intercept !== null
-    ? { slope: corr.slope, intercept: corr.intercept, from: Math.min(...xs), to: Math.max(...xs) }
+  const span = summarize(xs);
+  const trend = corr.slope !== null && corr.intercept !== null && span.min !== null && span.max !== null
+    ? { slope: corr.slope, intercept: corr.intercept, from: span.min, to: span.max }
     : null;
   const line = basisLine(active.length, drawn.length);
   const sections = LIST_SECTIONS.map((s) => ({ title: s.title, rows: movesWith(basis, y, s.keys) }));
@@ -312,11 +330,22 @@ function ExploreBody({ view, sessions, shots, busy, picked, setPicked, onMenu }:
           </ul>
         )}
         {colorKey && (
-          <div className="explore-legend__scale" aria-label={`Colour by ${metricName(colorKey)}`}>
+          <div className="explore-legend__scale" role="group" aria-label={`Colour by ${metricName(colorKey)}`}>
             {scale && (
               <>
                 <span>{formatMeasurement(colorKey, scale.lo)}</span>
-                <span className="explore-legend__ramp" style={{ background: `linear-gradient(to right, ${scale.stops.join(', ')})` }} />
+                {scale.kind === 'diverging' ? (
+                  // Symmetric around 0, so 0 sits between two half ramps.
+                  <>
+                    <span className="explore-legend__ramp explore-legend__ramp--half explore-legend__ramp--neg"
+                      style={{ background: `linear-gradient(to right, ${scale.stops[0]}, ${scale.stops[1]})` }} />
+                    <span>{formatMeasurement(colorKey, 0)}</span>
+                    <span className="explore-legend__ramp explore-legend__ramp--half explore-legend__ramp--pos"
+                      style={{ background: `linear-gradient(to right, ${scale.stops[1]}, ${scale.stops[2]})` }} />
+                  </>
+                ) : (
+                  <span className="explore-legend__ramp" style={{ background: `linear-gradient(to right, ${scale.stops.join(', ')})` }} />
+                )}
                 <span>{formatMeasurement(colorKey, scale.hi)}</span>
               </>
             )}
@@ -324,8 +353,11 @@ function ExploreBody({ view, sessions, shots, busy, picked, setPicked, onMenu }:
           </div>
         )}
         <div className="explore-pick">
-          <p className="explore-pick__hint">Click dots to pick them, or drag a box. Shift-drag adds to the pick.</p>
-          <Button disabled={active.length === 0} onClick={() => setPicked([])}>Clear</Button>
+          <p className="explore-pick__hint">
+            Click dots to pick them, or drag a box. Shift-drag adds to the pick. Keys: arrows move between dots, Enter picks,
+            Shift+F10 opens a shot's menu.
+          </p>
+          <Button disabled={picked.length === 0} onClick={() => setPicked([])}>Clear</Button>
           {active.length >= 1 && active.length <= COMPARE_MAX && (
             <Link className="fsa-btn fsa-btn--secondary fsa-touch"
               to={{ pathname: '/compare', search: setSearch({ a: active[0]!, b: active[1] ?? null, extra: active.slice(2) }) }}>
@@ -333,6 +365,7 @@ function ExploreBody({ view, sessions, shots, busy, picked, setPicked, onMenu }:
             </Link>
           )}
           {active.length > COMPARE_MAX && <p className="explore-pick__hint">{`Pick up to ${COMPARE_MAX} shots to open them in Compare`}</p>}
+          {undrawn > 0 && <p className="explore-pick__hint explore-pick__undrawn">{undrawnLine(undrawn)}</p>}
         </div>
         <ScatterPlot
           points={points}
@@ -342,8 +375,8 @@ function ExploreBody({ view, sessions, shots, busy, picked, setPicked, onMenu }:
           picked={active}
           trend={trend}
           ariaLabel={`${xLabel} against ${yLabel}, one dot per shot`}
-          onToggle={(id) => setPicked(togglePicked(active, id))}
-          onBrush={(ids, additive) => setPicked(brushPicked(active, ids, additive))}
+          onToggle={(id) => setPicked(togglePicked(picked, id))}
+          onBrush={(ids, additive) => setPicked(brushPicked(picked, ids, additive))}
           onMenu={onMenu}
         />
       </div>

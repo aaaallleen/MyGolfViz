@@ -13,7 +13,7 @@ import { excludeAllWithUndo, includeAllWithUndo } from '../components/bulkWithUn
 import { shotLabel } from '../components/shotLabel';
 import { ShotTable } from '../components/ShotTable';
 import { ShotPatternPanel } from '../components/ShotPatternPanel';
-import { mostUsedClub } from '../local/explore/exploreView';
+import { mostUsedClub } from '../exploreLink';
 import { useAppPaths } from '../paths';
 import { useWorkingSet } from '../state/store';
 

@@ -52,8 +52,17 @@ def main(argv: list[str] | None = None) -> int:
     if data_dir is None:
         env = os.environ.get("MYGOLFVIZ_DATA_DIR")
         data_dir = Path(env) if env else default_data_dir()
-    data_dir.mkdir(parents=True, exist_ok=True)
-    token = os.environ.get("MYGOLFVIZ_TOKEN") or secrets.token_urlsafe(32)
+    # Exit 3 means only "already running"; every other startup failure exits 4.
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        print(f"MyGolfViz couldn't start: {e}", file=sys.stderr)
+        return 4
+    env_token = os.environ.get("MYGOLFVIZ_TOKEN")
+    if env_token:
+        # Meant for development (npm run dev:local). Never print the value.
+        print("MyGolfViz: using the sign-in token from MYGOLFVIZ_TOKEN.", file=sys.stderr)
+    token = env_token or secrets.token_urlsafe(32)
 
     try:
         lock = DataLock(data_dir)
@@ -61,6 +70,9 @@ def main(argv: list[str] | None = None) -> int:
     except AlreadyRunning as e:
         print(str(e), file=sys.stderr)
         return 3
+    except Exception as e:
+        print(f"MyGolfViz couldn't start: {e}", file=sys.stderr)
+        return 4
 
     try:
         host = "127.0.0.1"
@@ -87,12 +99,24 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps({"port": port, "url": f"http://{host}:{port}/?token={token}"}),
             flush=True,
         )
-        config = uvicorn.Config(app, host=host, port=port, log_level="info")
-        # Config() runs dictConfig, which strips handlers from the uvicorn
-        # logger; re-attach the file handler afterwards.
-        attach_log_handler(settings)
-        server = _Server(config, stop)
-        server.run(sockets=[sock])
+        try:
+            config = uvicorn.Config(app, host=host, port=port, log_level="info")
+            # Config() runs dictConfig, which strips handlers from the uvicorn
+            # logger; re-attach the file handler afterwards.
+            attach_log_handler(settings)
+            server = _Server(config, stop)
+            server.run(sockets=[sock])
+        except SystemExit as e:
+            # uvicorn exits 3 when it can't start; the Mac app reads 3 as "already running", so map it.
+            if e.code in (0, None):
+                return 0
+            logging.getLogger("mygolfviz_api").error("server exited with code %s", e.code)
+            print(f"MyGolfViz stopped: the server exited with code {e.code}", file=sys.stderr)
+            return 4
+        except Exception as e:
+            logging.getLogger("mygolfviz_api").exception("server failed")
+            print(f"MyGolfViz stopped: {e}", file=sys.stderr)
+            return 4
     finally:
         lock.__exit__(None, None, None)
     return 0

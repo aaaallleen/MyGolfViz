@@ -88,8 +88,10 @@ MYGOLFVIZ_TOKEN=dev uv run --project apps/api mygolfviz-api   # backend on 127.0
 MYGOLFVIZ_TOKEN=dev npm run dev:local                         # viewer with hot reload; /api goes to the backend
 ```
 
-Open the URL Vite prints. The dev server adds the token to every `/api` request, so no sign-in
-link is needed. After changing the API, run `npm run api:types` to regenerate the client types.
+Open the URL Vite prints. The dev server adds the token to its own `/api` requests (none with
+another site's Origin), so no sign-in link is needed. The backend says on stderr when it takes its
+token from `MYGOLFVIZ_TOKEN`; `npm run local` ignores the variable and makes a new token each launch.
+After changing the API, run `npm run api:types` to regenerate the client types.
 
 ### Tests
 

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { orderSessions } from '@fsa/analytics';
 import {
   basisLabel, chosenSession, DEFAULT_GAPPING_SCOPE, GAPPING_KEY, gappingLine, gappingQueryIds, parseGappingScope, shotsTitle,
 } from './gappingScope';
@@ -26,7 +27,8 @@ describe('parseGappingScope', () => {
 });
 
 describe('chosenSession', () => {
-  const rows = [row('b', '2026-01-03'), row('a', '2026-01-01')];
+  // Given oldest first, as the page passes the sessions it has already ordered.
+  const rows = orderSessions([row('b', '2026-01-03'), row('a', '2026-01-01')]);
   test('the picked session, else the latest; none for the other bases', () => {
     expect(chosenSession(rows, { basis: 'session', sessionId: 'a', shots: 'stock' })?.id).toBe('a');
     expect(chosenSession(rows, { basis: 'session', sessionId: 'gone', shots: 'stock' })?.id).toBe('b');
