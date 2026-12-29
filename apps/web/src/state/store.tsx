@@ -123,7 +123,7 @@ export function WorkingSetProvider({ children, initial }: { children: ReactNode;
     setPending(0);
     dispatch({ type: 'clear' });
     if (isClearedState(before)) return null;
-    // 'clear' yields a shared cleared object, and every later action yields a new one.
+    // Undo works while the data is still as the clear left it; a view change since (the Ellipse) doesn't cancel it.
     return () => {
       if (isClearedState(latest.current)) {
         filesBefore.forEach((f, k) => filesByKey.current.set(k, f));

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { WorkingSetProvider } from '../../state/store';
@@ -120,6 +120,42 @@ describe('ProgressionPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stock shots only' }));
     expect(screen.getByText('Stock shots only · 2 excluded left out')).toBeInTheDocument();
     expect(api.putSetting).toHaveBeenCalledWith('progression.scope', expect.objectContaining({ shots: 'stock' }));
+  });
+
+  test('Overlaid in the Dispersion tile saves the scope with view overlaid', async () => {
+    renderPage();
+    const t = await screen.findByRole('article', { name: 'Dispersion by session' });
+    await userEvent.click(within(t).getByRole('button', { name: 'Overlaid' }));
+    expect(api.putSetting).toHaveBeenLastCalledWith('progression.scope', expect.objectContaining({ view: 'overlaid' }));
+    expect(within(t).getByRole('img', { name: 'Dispersion, sessions overlaid' })).toBeInTheDocument();
+  });
+
+  test('one scope save at a time: changes made meanwhile are sent once, as the newest scope', async () => {
+    let finish!: () => void;
+    vi.mocked(api.putSetting).mockReturnValueOnce(new Promise<void>((r) => { finish = r; }));
+    renderPage();
+    expect(await screen.findByText('All 10 shots')).toBeInTheDocument();
+    const scopeSaves = () => vi.mocked(api.putSetting).mock.calls.filter(([key]) => key === 'progression.scope');
+    await userEvent.click(screen.getByRole('button', { name: 'Stock shots only' }));
+    await userEvent.selectOptions(within(screen.getByRole('region', { name: 'Scope' })).getByLabelText('Sessions'), '3');
+    await userEvent.click(screen.getByRole('button', { name: 'All shots' }));
+    expect(scopeSaves()).toHaveLength(1);
+    await act(async () => { finish(); });
+    await waitFor(() => expect(scopeSaves()).toHaveLength(2));
+    expect(scopeSaves()[1]![1]).toEqual(expect.objectContaining({ shots: 'all', last: 3 }));
+  });
+
+  test('a failed scope save that a newer one supersedes says nothing', async () => {
+    let fail!: (e: unknown) => void;
+    vi.mocked(api.putSetting).mockReturnValueOnce(new Promise<void>((_, rej) => { fail = rej; }));
+    renderPage();
+    expect(await screen.findByText('All 10 shots')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Stock shots only' }));
+    await userEvent.click(screen.getByRole('button', { name: 'All shots' }));
+    await act(async () => { fail(new Error('down')); });
+    await waitFor(() => expect(vi.mocked(api.putSetting).mock.calls.filter(([k]) => k === 'progression.scope')).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   test('a failed scope save keeps the choice for this visit and tells the user', async () => {

@@ -177,6 +177,19 @@ def _run(request: Request, manifest: ImportManifestIn, blobs: dict[str, bytes]) 
     ]
     with session_scope(engine) as db:
         s = db.get(models.Session, session_id)
+        if (
+            dest.new_session is not None
+            and not any(r.status == "imported" for r in results)
+            # Only if still empty: another window may have added a file to it meanwhile, and the
+            # delete would cascade to that import.
+            and db.scalar(
+                select(models.Import.id).where(models.Import.session_id == session_id).limit(1)
+            )
+            is None
+        ):
+            # A new session that got no file would sit empty in the library: don't keep it.
+            db.delete(s)
+            return ImportResponse(session=None, results=results)
         return ImportResponse(session=session_row(db, s), results=results)
 
 

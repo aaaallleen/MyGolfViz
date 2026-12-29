@@ -60,6 +60,29 @@ def test_library_row_counts(client):
     assert set(shots[0]) >= {"id", "importId", "sourceRow", "shotLabel", "club", "m", "raw", "flags"}
 
 
+def test_library_row_counts_excluded_shots_per_club(client):
+    sid = import_all(client).json()["session"]["id"]
+    shots = client.get(f"/api/v1/sessions/{sid}/shots").json()
+    club = shots[0]["club"]
+    two = [s["id"] for s in shots if s["club"] == club][:2]
+    client.patch(f"/api/v1/sessions/{sid}/exclusions", json={"exclude": two, "include": []})
+    row = client.get("/api/v1/sessions").json()[0]
+    by = {c["club"]: c for c in row["clubs"]}
+    assert by[club]["excluded"] == 2
+    assert all(c["excluded"] == 0 for name, c in by.items() if name != club)
+    assert sum(c["count"] for c in row["clubs"]) == row["shotCount"]
+
+
+def test_excluded_count_is_per_session_for_a_file_in_two_sessions(client):
+    s1 = post_import(client, NEW_SESSION, [entry(NAMES[2], "a")]).json()["session"]["id"]
+    s2 = post_import(client, NEW_SESSION, [entry(NAMES[2], "a", accept=True)]).json()["session"]["id"]
+    sh1 = client.get(f"/api/v1/sessions/{s1}/shots").json()
+    client.patch(f"/api/v1/sessions/{s1}/exclusions", json={"exclude": [sh1[0]["id"]]})
+    rows = {r["id"]: r for r in client.get("/api/v1/sessions").json()}
+    assert sum(c["excluded"] for c in rows[s1]["clubs"]) == 1
+    assert sum(c["excluded"] for c in rows[s2]["clubs"]) == 0
+
+
 def _ids(client, sid):
     return [i["id"] for i in client.get(f"/api/v1/sessions/{sid}/imports").json()]
 

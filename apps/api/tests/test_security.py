@@ -17,7 +17,7 @@ def test_token_exchange_sets_cookie(anon):
     assert r.status_code == 303
     assert r.headers["location"] == "/"
     cookie = r.headers["set-cookie"].lower()
-    assert "mygolfviz_token=t" in cookie
+    assert "mygolfviz_token_8765=t" in cookie
     assert "httponly" in cookie
     assert "samesite=strict" in cookie
     assert "path=/" in cookie
@@ -76,3 +76,20 @@ def test_lifespan_scope_passes_through():
     mw = SecurityMiddleware(inner, "t", ("testserver",))
     asyncio.run(mw({"type": "lifespan"}, None, None))
     assert seen == ["lifespan"]
+
+
+def test_the_token_cookie_is_named_for_the_port(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from mygolfviz_api.app import create_app
+    from mygolfviz_api.config import Settings
+
+    settings = Settings(data_dir=tmp_path, token="t", port=9001, allowed_hosts=("testserver",))
+    with TestClient(create_app(settings)) as c:
+        r = c.get("/?token=t", follow_redirects=False)
+        assert r.headers["set-cookie"].startswith("mygolfviz_token_9001=t;")
+        assert c.get("/api/v1/sessions").status_code == 200
+    with TestClient(create_app(settings)) as other:
+        # Another backend's cookie (another port) is not this one's sign-in.
+        other.cookies.set("mygolfviz_token_8765", "t")
+        assert other.get("/api/v1/sessions").status_code == 401

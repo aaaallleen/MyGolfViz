@@ -165,10 +165,12 @@ export function ImportActions({ dest, shotCount }: { dest: ImportDestinationValu
     try {
       const { accept, ...target } = dest;
       const response = await commit(target as ImportTarget, ws.staged, accept);
-      ws.clearStaged();
+      // Nothing imported: the files stay staged, so the result page's Back to the files can try again.
+      if (response.results.some((r) => r.status === 'imported')) ws.clearStaged();
       // Files were added to the session that is open: drop its saved rows so opening it fetches the new ones.
-      if (open?.session.id === response.session.id) setOpen(null);
-      navigate('/import/result', { state: response });
+      if (response.session && open?.session.id === response.session.id) setOpen(null);
+      // The destination goes along, so the result page's Back to the files can return to it.
+      navigate('/import/result', { state: { ...response, dest } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'The import failed.');
     }

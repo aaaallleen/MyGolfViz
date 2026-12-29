@@ -313,6 +313,11 @@ export interface components {
             club: string;
             /** Count */
             count: number;
+            /**
+             * Excluded
+             * @default 0
+             */
+            excluded: number;
         };
         /** ExclusionsIn */
         ExclusionsIn: {
@@ -376,7 +381,7 @@ export interface components {
         ImportResponse: {
             /** Results */
             results: components["schemas"]["FileResult"][];
-            session: components["schemas"]["SessionRow"];
+            session: components["schemas"]["SessionRow"] | null;
         };
         /** ImportRow */
         ImportRow: {

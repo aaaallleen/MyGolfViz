@@ -45,7 +45,7 @@ def test_token_exchange_still_works_with_static(tmp_path):
     with _static_client(tmp_path) as c:
         r = c.get("/?token=t", follow_redirects=False)
         assert r.status_code == 303
-        assert "mygolfviz_token" in r.headers["set-cookie"]
+        assert "mygolfviz_token_8765=" in r.headers["set-cookie"]
 
 
 def test_traversal_does_not_escape(tmp_path):

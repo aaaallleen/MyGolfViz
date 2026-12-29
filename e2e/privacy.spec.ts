@@ -10,6 +10,12 @@ async function playBriefly(page: Page, scope = page.locator('body')) {
   await expect(scope.getByRole('button', { name: 'Play replay' }).first()).toBeVisible();
 }
 
+/** The Ellipse choice is a local-app setting; in the browser build it must stay in memory. */
+async function chooseEveryShot(page: Page) {
+  await page.getByRole('group', { name: 'Ellipse' }).getByRole('button', { name: 'Every shot' }).click();
+  await expect(page.getByText(/^Every-shot ellipse per club/)).toBeVisible();
+}
+
 test('three CSVs analyze as one temporary working set', async ({ page }) => {
   await loadAndAnalyze(page);
   await expect(page.getByText('3 source files')).toBeVisible();
@@ -31,6 +37,7 @@ test('no request leaves the origin, uses a non-GET method, carries a body, or ta
   page.on('websocket', (ws) => violations.push(`websocket ${ws.url()}`));
 
   await loadAndAnalyze(page);
+  await chooseEveryShot(page);
   await page.getByRole('link', { name: 'Shot Inspector', exact: true }).click();
   await expect(page.getByText('Ball data', { exact: true })).toBeVisible();
   await playBriefly(page, page.locator('.ball-data'));
@@ -49,6 +56,7 @@ test('no request leaves the origin, uses a non-GET method, carries a body, or ta
 
 test('no durable storage', async ({ page, context }) => {
   await loadAndAnalyze(page);
+  await chooseEveryShot(page);
   await page.getByRole('link', { name: 'Shot Inspector', exact: true }).click();
   await expect(page.getByText('Ball data', { exact: true })).toBeVisible();
   const state = await page.evaluate(async () => ({

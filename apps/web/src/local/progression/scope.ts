@@ -94,7 +94,8 @@ export function pickedApplies(scope: Scope, sessions: readonly { id: string }[])
 
 /**
  * `sessionIds` for `GET /shots`. None for Sessions: All, whose sessions the server's own filter already gives:
- * listing hundreds of ids could pass the server's request size limit. Callers keep only the shown sessions' shots.
+ * leaving the ids out asks once, where hundreds of ids would go out in many chunked requests. Callers keep only the
+ * shown sessions' shots.
  */
 export function shotsQueryIds(scope: Scope, sessions: readonly SessionRow[]): string[] | undefined {
   return scope.last === 'all' && !pickedApplies(scope, sessions) ? undefined : sessions.map((s) => s.id);

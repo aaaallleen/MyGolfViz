@@ -4,6 +4,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import { formatMeasurement } from '@fsa/domain';
 import { useWorkingSet, WorkingSetProvider } from '../../state/store';
 import { sessionToWorkingSet } from '../sessionToWorkingSet';
 import { useSessionSync } from '../useSessionSync';
@@ -116,6 +117,12 @@ describe('ExplorePage', () => {
     expect(select('Club').value).toBe('7 Iron');
   });
 
+  test('a club the library no longer has falls back to Driver', async () => {
+    renderExplore('/explore?club=Sand%20Wedge');
+    await ready();
+    expect(select('Club').value).toBe('Driver');
+  });
+
   test('the scope bar has no Band control', async () => {
     renderExplore();
     await ready();
@@ -197,6 +204,18 @@ describe('ExplorePage', () => {
     expect(within(legend).getByText(/^Late/)).toBeInTheDocument();
   });
 
+  test('colour by a signed measurement: a named legend with 0 between two half ramps', async () => {
+    renderExplore();
+    await ready();
+    await userEvent.selectOptions(select('Colour'), 'clubPath');
+    const legend = screen.getByRole('group', { name: 'Colour by club path' });
+    expect(within(legend).getByText(formatMeasurement('clubPath', 0))).toBeInTheDocument();
+    expect(legend.querySelectorAll('.explore-legend__ramp')).toHaveLength(2);
+    await userEvent.selectOptions(select('Colour'), 'carry');
+    const seq = screen.getByRole('group', { name: 'Colour by carry' });
+    expect(seq.querySelectorAll('.explore-legend__ramp')).toHaveLength(1);
+  });
+
   test('colour by a measurement: a shot without it is hollow', async () => {
     renderExplore('/explore?color=impactLateral');
     await ready();
@@ -252,7 +271,7 @@ describe('picking shots', () => {
     expect(screen.getByText('Pick up to 4 shots to open them in Compare')).toBeInTheDocument();
   });
 
-  test('picks survive a colour change; a picked shot that is no longer drawn leaves the pick', async () => {
+  test('picks survive a colour change; a picked shot that is not drawn stays picked and comes back', async () => {
     renderExplore();
     await ready();
     await userEvent.click(dot('d1'));
@@ -262,19 +281,54 @@ describe('picking shots', () => {
     // d6 has no lateral impact, so it isn't drawn against it.
     await userEvent.selectOptions(select('Y'), 'impactLateral');
     await waitFor(() => expect(basisTexts()[0]).toBe('Picked 1 of 4'));
+    expect(screen.getByText("1 picked shot isn't drawn here")).toBeInTheDocument();
     await userEvent.selectOptions(select('Y'), 'spinAxis');
-    await waitFor(() => expect(basisTexts()[0]).toBe('Picked 1 of 5'));
-    await userEvent.click(screen.getByRole('link', { name: 'Open in Compare' }));
-    expect(where()).toBe('/compare?a=d1');
+    await waitFor(() => expect(basisTexts()[0]).toBe('Picked 2 of 5'));
+    expect(dot('d6')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/drawn here$/)).not.toBeInTheDocument();
   });
 
-  test('Stock shots only drops a picked excluded shot from the pick', async () => {
+  test('Stock shots only hides a picked excluded shot; All shots brings it back picked', async () => {
     renderExplore();
     await ready();
     await userEvent.click(dot('d5'));
     await userEvent.click(dot('d1'));
     await userEvent.click(screen.getByRole('button', { name: 'Stock shots only' }));
     await waitFor(() => expect(basisTexts()[0]).toBe('Picked 1 of 4'));
+    expect(screen.getByText("1 picked shot isn't drawn here")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'All shots' }));
+    await waitFor(() => expect(basisTexts()[0]).toBe('Picked 2 of 5'));
+    expect(dot('d5')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('picking a dot while a picked shot is hidden keeps the hidden one', async () => {
+    renderExplore();
+    await ready();
+    await userEvent.click(dot('d6'));
+    await userEvent.selectOptions(select('Y'), 'impactLateral');
+    await waitFor(() => expect(basisTexts()[0]).toBe('All 4 shots'));
+    await userEvent.click(dot('d1'));
+    expect(basisTexts()[0]).toBe('Picked 1 of 4');
+    await userEvent.selectOptions(select('Y'), 'spinAxis');
+    await waitFor(() => expect(basisTexts()[0]).toBe('Picked 2 of 5'));
+  });
+
+  test('Clear works when every picked shot is hidden', async () => {
+    renderExplore();
+    await ready();
+    await userEvent.click(dot('d6'));
+    await userEvent.selectOptions(select('Y'), 'impactLateral');
+    await waitFor(() => expect(screen.getByText("1 picked shot isn't drawn here")).toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText(/drawn here$/)).not.toBeInTheDocument();
+    await userEvent.selectOptions(select('Y'), 'spinAxis');
+    await waitFor(() => expect(basisTexts()[0]).toBe('All 5 shots'));
+  });
+
+  test('the hint tells keyboard users how to pick and open the menu', async () => {
+    renderExplore();
+    await ready();
+    expect(screen.getByText(/Enter picks/)).toHaveTextContent(/Shift\+F10 opens a shot's menu/);
   });
 });
 
@@ -360,6 +414,18 @@ describe('the dot menu', () => {
     expect(where()).toBe('/sessions/c/inspect?shot=d4');
   });
 
+  test('keyboard: Exclude shot under Stock only leaves focus in the plot, not the page', async () => {
+    renderExplore('/explore?club=Driver&shots=stock');
+    await ready();
+    act(() => { (dot('d4') as SVGElement).focus(); });
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    const menu = await screen.findByRole('menu');
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Exclude shot' }));
+    await waitFor(() => expect(plot().querySelector('[data-shot-id="d4"]')).toBeNull());
+    await waitFor(() => expect(plot().contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).toHaveAttribute('role', 'button');
+  });
+
   describe('a shot of the session open in the app', () => {
     const imports = [{ id: 'i', ordinal: 1, originalFilename: 'a.csv', displayName: null, sha256: 'sha', byteLength: 1, parserVersion: 'p', shotCount: 3, importedAt: '', warnings: [], summaryRowCount: 0, sessionId: 'c' }] as unknown as ImportRow[];
     const asShotOut = (s: LibraryShot) => ({ ...s, flags: [], location: null, mode: null, raw: {}, shotType: null }) as unknown as ShotOut;
@@ -390,6 +456,9 @@ describe('the dot menu', () => {
       await userEvent.click(within(await openMenu('d4')).getByRole('menuitem', { name: 'Exclude shot' }));
       await waitFor(() => expect(screen.getByTestId('store-excluded').textContent).toBe('d4,d5'));
       await waitFor(() => expect(api.patchExclusions).toHaveBeenCalledTimes(1));
+      // A late second save would land after the first; give it the time to.
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+      expect(api.patchExclusions).toHaveBeenCalledTimes(1);
       expect(api.patchExclusions).toHaveBeenCalledWith('c', { exclude: ['d4'], include: [] });
       expect(dot('d4')).toHaveAttribute('data-excluded', 'true');
     });
@@ -452,10 +521,12 @@ describe('the matrix', () => {
       name: /^Lateral impact and Spin axis: r [+−]?\d\.\d\d, \w+, ρ [+−]?\d\.\d\d, 4 shots, few shots, key relationship, Horizontal gear effect$/,
     })).toBeInTheDocument();
     // Face to target is the same on every shot.
-    expect(m.getByRole('button', { name: 'Face to target and Spin axis: no r, 5 shots' })).toBeInTheDocument();
-    // No shot has launch H: the cell stays, empty.
-    expect(m.getByRole('button', { name: 'Face to target and Launch H: no r, 0 shots, key relationship, Starting direction' }))
-      .toHaveAttribute('data-blank', 'true');
+    const flat = m.getByRole('button', { name: 'Face to target and Spin axis: no r, every shot has the same face to target, 5 shots' });
+    expect(flat).toHaveTextContent('no spread');
+    // No shot has launch H: the cell stays, empty, and says why.
+    const none = m.getByRole('button', { name: 'Face to target and Launch H: no r, no shot has launch H, 0 shots, key relationship, Starting direction' });
+    expect(none).toHaveAttribute('data-blank', 'true');
+    expect(none).toHaveTextContent('no data');
   });
 
   test('Problem switches the matrix: Trajectory hides spin against spin; Distance has its note', async () => {
@@ -507,13 +578,14 @@ describe('the matrix', () => {
     await showMatrix();
     expect(matrixBasis()).toBe('Picked 2 of 6');
     expect(screen.getByText('Few shots: read with care')).toBeInTheDocument();
-    expect(within(matrix()).getByRole('button', { name: /^Face to path and Spin axis: no r, 2 shots/ })).toBeInTheDocument();
+    const two = within(matrix()).getByRole('button', { name: /^Face to path and Spin axis: no r, too few shots, 2 shots/ });
+    expect(two).toHaveTextContent('2 shots');
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(matrixBasis()).toBeUndefined();
     expect(within(matrix()).getByRole('button', { name: /^Face to path and Spin axis: r / })).toBeInTheDocument();
   });
 
-  test('Stock shots only drops a picked excluded shot; it does not come back with All shots', async () => {
+  test('Stock shots only hides a picked excluded shot from the matrix; All shots brings it back', async () => {
     renderExplore();
     await ready();
     await userEvent.click(dot('d5'));
@@ -522,8 +594,30 @@ describe('the matrix', () => {
     expect(matrixBasis()).toBe('Picked 2 of 6');
     await userEvent.click(screen.getByRole('button', { name: 'Stock shots only' }));
     await waitFor(() => expect(matrixBasis()).toBe('Picked 1 of 5'));
+    expect(screen.getByText("1 picked shot isn't in these shots")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'All shots' }));
-    await waitFor(() => expect(matrixBasis()).toBe('Picked 1 of 6'));
+    await waitFor(() => expect(matrixBasis()).toBe('Picked 2 of 6'));
+  });
+
+  test('opening a cell no picked shot has keeps the pick', async () => {
+    renderExplore();
+    await ready();
+    await userEvent.click(dot('d1'));
+    await userEvent.click(dot('d4'));
+    await showMatrix();
+    await userEvent.click(within(matrix()).getByRole('button', { name: /^Face to target and Launch H:/ }));
+    expect(await screen.findByText('No shots have both Face to target and Launch H')).toBeInTheDocument();
+    await showMatrix();
+    expect(matrixBasis()).toBe('Picked 2 of 6');
+  });
+
+  test('Enter on a cell opens the plot with focus on Plot, not the page', async () => {
+    renderExplore('/explore?club=Driver&show=matrix');
+    const cell = await within(await screen.findByRole('table', { name: 'Direction' })).findByRole('button', { name: /^Face to path and Spin axis:/ });
+    cell.focus();
+    await userEvent.keyboard('{Enter}');
+    await ready();
+    expect(screen.getByRole('button', { name: 'Plot' })).toHaveFocus();
   });
 
   test('under All shots the matrix says excluded shots are included; Stock only leaves them out', async () => {
@@ -555,7 +649,7 @@ describe('the matrix', () => {
     expect(await screen.findByRole('table', { name: 'Direction' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Matrix' })).toHaveAttribute('aria-pressed', 'true');
     const legend = screen.getByRole('list', { name: 'How to read the matrix' });
-    for (const text of ['−1', '0', '+1', 'Fewer than 3 shots', 'Fewer than 5 shots', 'Key relationship']) {
+    for (const text of ['−1', '0', '+1', 'No r: under 3 shots, or no spread', 'Fewer than 5 shots', 'Key relationship']) {
       expect(within(legend).getByText(text)).toBeInTheDocument();
     }
     expect(screen.getByText('Face to path and lateral impact move spin axis together; each cell shows one at a time.')).toBeInTheDocument();

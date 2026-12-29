@@ -7,6 +7,10 @@ const LOAD_FAILURE = /dynamically imported module|importing a module script fail
 
 type Failure = 'render' | 'load' | null;
 
+/** What is still safe: the browser build keeps the analysis in the tab; the local app keeps sessions in the library. */
+const safeLine = () =>
+  import.meta.env.VITE_APP_MODE === 'local' ? 'Your sessions are safe in your library.' : 'Your analysis is still loaded in this tab.';
+
 /** Contains a render failure to the page content so the nav and in-memory analysis survive. Sends and stores nothing. */
 export class ViewErrorBoundary extends Component<{ children: ReactNode }, { failed: Failure }> {
   state = { failed: null as Failure };
@@ -35,13 +39,13 @@ export class ViewErrorBoundary extends Component<{ children: ReactNode }, { fail
     return this.state.failed === 'load' ? (
       <div className="panel" role="alert">
         <h1>This page couldn't be loaded</h1>
-        <p>Its code didn't download, which usually means the connection dropped. Your analysis is still loaded in this tab.</p>
+        <p>{`Its code didn't download, which usually means the connection dropped. ${safeLine()}`}</p>
         <Button variant="primary" onClick={this.retry}>Try again</Button>
       </div>
     ) : (
       <div className="panel" role="alert">
         <h1>This view couldn't be drawn</h1>
-        <p>Your analysis is still loaded in this tab. Choose another page or shot.</p>
+        <p>{`${safeLine()} Choose another page or shot.`}</p>
       </div>
     );
   }

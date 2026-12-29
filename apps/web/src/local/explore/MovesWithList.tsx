@@ -1,5 +1,6 @@
 import { dependencyOf, FEW_SHOTS, type MovesWithRow } from '@fsa/analytics';
 import { fieldDef, type MeasurementKey } from '@fsa/domain';
+import { DIVERGING_STOPS } from '@fsa/visualizations';
 import { formatR } from './words';
 
 export interface MovesWithListProps {
@@ -29,9 +30,13 @@ export function MovesWithList({ y, basis, n, sections }: MovesWithListProps) {
                   <span className="explore-moves__name">
                     {fieldDef(row.key).label}
                     {dependencyOf(row.key, y) !== null && <span className="explore-tag">dependent</span>}
+                    {row.few && <span className="explore-tag">few shots</span>}
                   </span>
                   <span className="explore-moves__bar" aria-hidden="true">
-                    <span className={`explore-moves__fill explore-moves__fill--${row.r < 0 ? 'neg' : 'pos'}`} style={{ width: `${Math.round(Math.abs(row.r) * 100)}%` }} />
+                    <span
+                      className="explore-moves__fill"
+                      style={{ width: `${Math.round(Math.abs(row.r) * 100)}%`, background: row.r < 0 ? DIVERGING_STOPS[0] : DIVERGING_STOPS[2] }}
+                    />
                   </span>
                   <span className="explore-moves__r">{formatR(row.r)}</span>
                   <span className="explore-moves__n">{`n ${row.n}`}</span>
