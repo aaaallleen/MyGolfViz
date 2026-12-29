@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { LOCAL_NAV, PUBLIC_NAV } from '../apps/web/src/mode';
 
 const ROOT = resolve(__dirname, '..');
 const MANUAL_PATH = join(ROOT, 'docs', 'manual.md');
@@ -172,5 +173,33 @@ describe('manual links', () => {
       'Your data',
       'Limits',
     ]);
+  });
+});
+
+/** The pages the nav opens, by their nav label. The import page is covered by Getting started. */
+function navScreenNames(): string[] {
+  const labels = [...PUBLIC_NAV, ...LOCAL_NAV]
+    .map((item) => item.label.replace(' / Get Local Version', ''))
+    .filter((label) => label !== 'Load Session CSV');
+  return [...new Set(labels)];
+}
+
+describe('manual: the screens', () => {
+  const screens = () => subsections(3, section(2, 'The screens'));
+
+  test('the nav pages are the ones the manual expects', () => {
+    expect(navScreenNames().sort()).toEqual(
+      ['Compare', 'Explore', 'Gapping', 'Help', 'Overview', 'Progression', 'Sessions', 'Shot Inspector'].sort(),
+    );
+  });
+
+  test('every screen section says which version has it', () => {
+    expect(screens().length).toBeGreaterThan(0);
+    for (const s of screens()) expect(firstLine(s.body), s.title).toMatch(/^\*\*(Both versions|Mac app only|Browser viewer only)\.?\*\*/);
+  });
+
+  test('The screens covers every page in the nav', () => {
+    const titles = screens().map((s) => s.title);
+    for (const name of navScreenNames()) expect(titles.some((t) => t.includes(name)), name).toBe(true);
   });
 });
