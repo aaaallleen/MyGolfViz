@@ -1,4 +1,4 @@
-import { sessionExploreSearch } from './local/explore/exploreView';
+import { exploreSessionLink } from './exploreLink';
 import { useWorkingSet } from './state/store';
 
 export interface AppPaths {
@@ -24,7 +24,7 @@ export function useAppPaths(): AppPaths {
     const id = encodeURIComponent(sessionId);
     return {
       home: '/sessions', load: `/import?session=${id}`, overview: `/sessions/${id}`, inspect: `/sessions/${id}/inspect`, compare: '/compare', gapping: '/gapping',
-      explore: (club) => `/explore${sessionExploreSearch(club, sessionId)}`,
+      explore: (club) => exploreSessionLink(club, sessionId),
     };
   }
   return { home: '/', load: '/', overview: '/overview', inspect: '/inspect', compare: null, gapping: null, explore: null };

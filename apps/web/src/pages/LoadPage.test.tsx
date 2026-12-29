@@ -234,7 +234,7 @@ describe('LoadPage in local mode', () => {
   });
 
   /** The lazy local pieces are chosen at module load, so build the page after stubbing the mode. */
-  async function setupLocal(openSessionId?: string) {
+  async function setupLocal(openSessionId?: string, withResultPage = false) {
     vi.stubEnv('VITE_APP_MODE', 'local');
     vi.resetModules();
     vi.doMock('../local/api', () => ({
@@ -246,6 +246,7 @@ describe('LoadPage in local mode', () => {
     const { LoadPage } = await import('./LoadPage');
     const { WorkingSetProvider, useWorkingSet } = await import('../state/store');
     const { OpenSessionProvider, useOpenSession } = await import('../local/OpenSession');
+    const { ImportResultPage } = await import('../local/ImportResultPage');
     let local: ReturnType<typeof useWorkingSet> | null = null;
     let opened: ReturnType<typeof useOpenSession> | null = null;
     const Where = () => {
@@ -268,6 +269,7 @@ describe('LoadPage in local mode', () => {
             <Opened />
             <Routes>
               <Route path="/import" element={<LoadPage />} />
+              {withResultPage && <Route path="/import/result" element={<ImportResultPage />} />}
               <Route path="*" element={<Where />} />
             </Routes>
           </OpenSessionProvider>
@@ -277,6 +279,22 @@ describe('LoadPage in local mode', () => {
     const input = () => screen.getByLabelText('Load Session CSV', { selector: 'input' });
     return { user, input, ws: () => local!, open: () => opened!.open };
   }
+
+  test('nothing imported: Back to the files returns to the same destination, the files still staged', async () => {
+    commitImport.mockResolvedValue({
+      session: null,
+      results: [{ field: 'file0', name: 'FlightScope Golf Session Sept 19 2022.csv', status: 'invalid', reason: 'storage_error', warnings: [] }],
+    });
+    const { user, input } = await setupLocal(undefined, true);
+    await user.upload(input(), fixture(F1));
+    await screen.findByText('1 file · 16 shots ready');
+    await user.type(await screen.findByLabelText(/^Session name/), 'Range day');
+    await user.click(screen.getByRole('button', { name: 'Import files' }));
+    expect(await screen.findByRole('heading', { name: 'Nothing was imported' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Back to the files' }));
+    expect(await screen.findByLabelText(/^Session name/)).toHaveValue('Range day');
+    expect(screen.getByText('1 file · 16 shots ready')).toBeInTheDocument();
+  });
 
   test('shows the destination block and local buttons, not the public extras', async () => {
     await setupLocal();
@@ -307,7 +325,10 @@ describe('LoadPage in local mode', () => {
   });
 
   test('a successful commit clears the staged list and opens the result', async () => {
-    const response = { session: { id: 's9', name: 'Range day' }, results: [] };
+    const response = {
+      session: { id: 's9', name: 'Range day' },
+      results: [{ field: 'file0', name: 'FlightScope Golf Session Sept 19 2022.csv', status: 'imported', shotCount: 16, warnings: [] }],
+    };
     commitImport.mockResolvedValue(response);
     const { user, input, ws } = await setupLocal();
     await user.upload(input(), fixture(F1));

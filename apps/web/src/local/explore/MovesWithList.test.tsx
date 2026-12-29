@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
+import { DIVERGING_STOPS } from '@fsa/visualizations';
 import { MovesWithList, type MovesWithListProps } from './MovesWithList';
 
 const sections: MovesWithListProps['sections'] = [
@@ -54,4 +55,19 @@ test('few shots below 5', () => {
   expect(screen.getByText('Few shots: read with care')).toBeInTheDocument();
   rerender(<MovesWithList y="ftp" basis="Picked 5 of 60" n={5} sections={sections} />);
   expect(screen.queryByText('Few shots: read with care')).not.toBeInTheDocument();
+});
+
+test('a row over fewer than 5 shots carries a few-shots tag', () => {
+  setup({ sections: [{ title: 'Club and strike', rows: [{ key: 'ftt', n: 4, r: 0.81, few: true }, { key: 'clubSpeed', n: 58, r: 0.17, few: false }] }] });
+  const [few, many] = within(screen.getAllByRole('list')[0]!).getAllByRole('listitem');
+  expect(few).toHaveTextContent('few shots');
+  expect(many).not.toHaveTextContent('few shots');
+});
+
+test("bars take the diverging scale's pole colours: positive red, negative blue", () => {
+  setup();
+  const fills = [...document.querySelectorAll<HTMLElement>('.explore-moves__fill')];
+  // Face to target +0.81, lateral impact −0.34.
+  expect(fills[0]).toHaveStyle({ backgroundColor: DIVERGING_STOPS[2] });
+  expect(fills[1]).toHaveStyle({ backgroundColor: DIVERGING_STOPS[0] });
 });

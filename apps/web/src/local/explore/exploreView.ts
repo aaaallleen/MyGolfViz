@@ -1,5 +1,5 @@
 import type { ShotsChoice } from '@fsa/analytics';
-import { compareClubs, FIELD_DEFS, MEASUREMENT_KEYS, type MeasurementKey, type Measurements } from '@fsa/domain';
+import { FIELD_DEFS, MEASUREMENT_KEYS, type MeasurementKey, type Measurements } from '@fsa/domain';
 import type { LibraryShot, SessionRow } from '../api';
 import { clubsInLibrary, DEFAULT_SCOPE, type Scope, type SessionsChoice } from '../progression/scope';
 import { PROBLEM_IDS, type ProblemId } from './problems';
@@ -94,11 +94,6 @@ export function viewSearch(view: ExploreView): string {
   return `?${q.toString()}`;
 }
 
-/** The Explore link from a session's Overview: that session and club, every shot, the default axes. */
-export function sessionExploreSearch(club: string, sessionId: string): string {
-  return viewSearch({ ...DEFAULT_VIEW, club, picked: [sessionId] });
-}
-
 /** The view's sessions and shots as a Progression scope, for the shared scope bar and its helpers. */
 export function toScope(view: ExploreView): Scope {
   return { ...DEFAULT_SCOPE, club: view.club, last: view.last, picked: view.picked, shots: view.shots };
@@ -114,13 +109,13 @@ export function defaultClub(rows: readonly SessionRow[]): string | null {
   return clubsInLibrary(rows)[0]?.club ?? null;
 }
 
-/** The club with the most shots; a tie goes to the club first in the bag. */
-export function mostUsedClub(shots: readonly { club: string }[]): string | null {
-  const counts = new Map<string, number>();
-  for (const s of shots) counts.set(s.club, (counts.get(s.club) ?? 0) + 1);
-  const ranked = [...counts].sort((a, b) => b[1] - a[1] || compareClubs(a[0], b[0]));
-  return ranked[0]?.[0] ?? null;
+/** The club a view opens on: the URL's club while the library still has its shots, else the default club. */
+export function exploreClub(club: string | null, rows: readonly SessionRow[]): string | null {
+  if (club !== null && rows.some((r) => r.clubs.some((c) => c.club === club && c.count > 0))) return club;
+  return defaultClub(rows);
 }
+
+export { mostUsedClub } from '../../exploreLink';
 
 /** A shot as the explorer uses it. `excluded` is the flag in effect (the store's, for the session loaded there). */
 export interface ExploreShot { id: string; sessionId: string; label: string; m: Measurements; excluded: boolean }

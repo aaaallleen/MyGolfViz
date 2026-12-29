@@ -58,15 +58,23 @@ class OriginalStore:
         return sha, True
 
     def _fsync_dir(self) -> None:
-        """Make the rename durable. Some filesystems refuse a directory fsync; that is fine."""
+        """Make the rename durable: fsync, then the full flush where the platform has it (macOS's plain fsync
+        doesn't reach the disk; APFS accepts F_FULLFSYNC on a directory). Some filesystems refuse either; that is
+        fine, the other still ran."""
         try:
             fd = os.open(self.dir, os.O_RDONLY)
         except OSError:
             return
         try:
-            os.fsync(fd)
-        except OSError:
-            pass
+            try:
+                os.fsync(fd)
+            except OSError:
+                pass
+            if fcntl is not None and hasattr(fcntl, "F_FULLFSYNC"):
+                try:
+                    fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
+                except OSError:
+                    pass
         finally:
             os.close(fd)
 

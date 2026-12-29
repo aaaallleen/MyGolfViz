@@ -206,6 +206,26 @@ def test_invalid_payloads(client):
     assert r.json()["results"][0]["status"] == "invalid"
 
 
+def test_new_session_with_nothing_imported_is_not_kept(client):
+    e = entry(NAMES[0], "bad")
+    e["shots"] = []
+    r = post_import(client, NEW_SESSION, [e])
+    assert r.status_code == 200
+    body = r.json()
+    assert body["session"] is None
+    assert body["results"][0]["status"] == "invalid"
+    assert client.get("/api/v1/sessions").json() == []
+
+
+def test_adding_nothing_to_an_existing_session_keeps_it(client):
+    sid = post_import(client, NEW_SESSION, [entry(NAMES[1], "seed")]).json()["session"]["id"]
+    e = entry(NAMES[0], "bad")
+    e["shots"] = []
+    body = post_import(client, {"sessionId": sid}, [e]).json()
+    assert body["session"]["id"] == sid
+    assert [s["id"] for s in client.get("/api/v1/sessions").json()] == [sid]
+
+
 def test_missing_file_part_is_invalid(client):
     e = entry(NAMES[0], "file0")
     manifest = json.dumps({"destination": NEW_SESSION, "files": [e]})
@@ -376,3 +396,80 @@ def test_put_fsyncs_directory(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "replace", replace)
     store.put(b"hello")
     assert events == ["fsync-file", "replace", "fsync-dir"]
+
+
+class _FakeFcntl:
+    """Records F_FULLFSYNC calls by kind of fd; optionally refuses them on directories."""
+
+    F_FULLFSYNC = 51
+
+    def __init__(self, refuse_dirs: bool = False) -> None:
+        self.calls: list[tuple[str, int]] = []
+        self.refuse_dirs = refuse_dirs
+
+    def fcntl(self, fd, cmd, *args):
+        import os
+        import stat
+
+        kind = "dir" if stat.S_ISDIR(os.fstat(fd).st_mode) else "file"
+        self.calls.append((kind, cmd))
+        if kind == "dir" and self.refuse_dirs:
+            raise OSError("not supported on this filesystem")
+        return 0
+
+
+def test_put_full_fsyncs_the_directory_when_the_platform_has_it(tmp_path, monkeypatch):
+    from mygolfviz_api import storage
+
+    fake = _FakeFcntl()
+    monkeypatch.setattr(storage, "fcntl", fake)
+    storage.OriginalStore(tmp_path).put(b"hello")
+    assert ("dir", _FakeFcntl.F_FULLFSYNC) in fake.calls
+
+
+def test_put_falls_back_to_fsync_when_the_directory_refuses_a_full_fsync(tmp_path, monkeypatch):
+    import os
+    import stat
+
+    from mygolfviz_api import storage
+
+    fake = _FakeFcntl(refuse_dirs=True)
+    monkeypatch.setattr(storage, "fcntl", fake)
+    dir_fsyncs: list[int] = []
+    real_fsync = os.fsync
+
+    def fsync(fd):
+        if stat.S_ISDIR(os.fstat(fd).st_mode):
+            dir_fsyncs.append(fd)
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    sha, created = storage.OriginalStore(tmp_path).put(b"hello")
+    assert created and (tmp_path / "originals" / f"{sha}.csv").read_bytes() == b"hello"
+    assert ("dir", _FakeFcntl.F_FULLFSYNC) in fake.calls
+    assert len(dir_fsyncs) == 1
+
+
+def test_a_new_session_that_gained_a_file_elsewhere_meanwhile_is_kept(client, monkeypatch):
+    """Another window adds a file to the brand-new session while this request's own file fails: keep both."""
+    import uuid
+
+    real = imports_router._process_file
+
+    def racing(request, session_id, raw, blob):
+        with session_scope(request.app.state.engine) as db:
+            db.add(models.Import(
+                id=str(uuid.uuid4()), session_id=session_id, original_filename="other.csv", display_name=None,
+                sha256="0" * 64, byte_length=1, ordinal=1, parser_version="x", shot_count=0,
+                summary_row_count=0, warnings=[], imported_at="2026-12-28T00:00:00.000Z",
+            ))
+        return real(request, session_id, raw, blob)
+
+    monkeypatch.setattr(imports_router, "_process_file", racing)
+    e = entry(NAMES[0], "bad")
+    e["shots"] = []
+    body = post_import(client, NEW_SESSION, [e]).json()
+    assert body["results"][0]["status"] == "invalid"
+    assert body["session"] is not None
+    sid = body["session"]["id"]
+    assert [i["originalFilename"] for i in client.get(f"/api/v1/sessions/{sid}/imports").json()] == ["other.csv"]

@@ -69,6 +69,8 @@ class SessionPatch(CamelModel):
 class ClubCount(CamelModel):
     club: str
     count: int
+    # Of `count`, the shots excluded in this session (Gapping's Stock only skips a session with no stock shot).
+    excluded: int = 0
 
 
 class SessionRow(CamelModel):
@@ -313,7 +315,8 @@ class FileResult(CamelModel):
 
 
 class ImportResponse(CamelModel):
-    session: SessionRow
+    # None when a new session got no file: it is deleted rather than kept empty.
+    session: SessionRow | None
     results: list[FileResult]
 
 

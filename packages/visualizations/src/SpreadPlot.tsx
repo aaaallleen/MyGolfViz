@@ -5,7 +5,7 @@ import { GRID, MUTED, SURFACE, FONT } from './theme';
 export interface SpreadBounds { distMin: number; distMax: number; latMin: number; latMax: number }
 
 export interface SpreadPlotProps {
-  groups: { key: string; label: string; color: string; stats: DispersionStats }[];
+  groups: { key: string; color: string; stats: DispersionStats }[];
   bounds: SpreadBounds;
   /** viewBox width; the height follows from the bounds so one yard is the same length on both axes. */
   width: number;

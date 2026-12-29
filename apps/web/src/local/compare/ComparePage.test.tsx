@@ -127,6 +127,8 @@ describe('ComparePage', () => {
     await screen.findByText(lbl(B_LABEL));
     const slotA = screen.getByText(lbl(A_LABEL)).closest('.compare-slot')!;
     expect(within(slotA as HTMLElement).getByText('Baseline')).toBeInTheDocument();
+    // On its own line under the label, so A's label row is as wide as the others' and doesn't wrap.
+    expect(within(slotA as HTMLElement).getByText('Baseline').closest('.compare-slot__top')).toBeNull();
     const slotB = screen.getByText(lbl(B_LABEL)).closest('.compare-slot')!;
     expect(within(slotB as HTMLElement).queryByText('Baseline')).toBeNull();
     const table = screen.getByRole('table', { name: TABLE });
@@ -322,6 +324,14 @@ describe('ComparePage', () => {
     renderAt(['/compare?a=A&b=B']);
     expect(await screen.findByText('Shot B has no trajectory data')).toBeInTheDocument();
     expect(screen.queryByText('Shot A has no trajectory data')).toBeNull();
+    expect(sideView().querySelectorAll('path[data-shot-id]')).toHaveLength(1);
+  });
+
+  test('a shot whose launch, apex and descent make no flight is noted as such, not as missing data', async () => {
+    FIXTURES.B = detail(shotOut('B', '7 Iron', '3', { ...M, carry: 160, launchV: -3, descentV: -1 }), EARLIER);
+    renderAt(['/compare?a=A&b=B']);
+    expect(await screen.findByText("Shot B's launch, apex and descent don't make a flight path, so it isn't drawn")).toBeInTheDocument();
+    expect(screen.queryByText('Shot B has no trajectory data')).toBeNull();
     expect(sideView().querySelectorAll('path[data-shot-id]')).toHaveLength(1);
   });
 

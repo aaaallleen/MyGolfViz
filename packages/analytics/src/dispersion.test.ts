@@ -91,6 +91,18 @@ describe('ellipse kinds', () => {
     expect(d.ellipse!.ry / one.ellipse!.ry).toBeCloseTo(k, 9);
     expect(d.ellipse!.angleDeg).toBeCloseTo(one.ellipse!.angleDeg, 9);
     expect(d.ellipse!.halfX).toBeCloseTo(k * one.sdX!, 9);
+    // The farthest shot, (−30, 120), lies on the edge: 1 in the ellipse's own axes.
+    const e = d.ellipse!, th = (e.angleDeg * Math.PI) / 180;
+    const dx = -30 - e.cx, dy = 120 - e.cy;
+    const u = dx * Math.cos(th) + dy * Math.sin(th), v = -dx * Math.sin(th) + dy * Math.cos(th);
+    expect((u / e.rx) ** 2 + (v / e.ry) ** 2).toBeCloseTo(1, 6);
+  });
+  test('dispersionByClub passes the kind through to every club', () => {
+    const shots = [...synth([[-1, 150], [1, 152], [0, 148], [-30, 120]], '7 Iron'), ...synth([[5, 240], [-5, 250], [0, 260]], 'Driver')];
+    const all = dispersionByClub(shots, 'carry', 'all');
+    expect(all.map((g) => g.stats.kind)).toEqual(['all', 'all']);
+    expect(all.map((g) => g.stats.observedInside)).toEqual([3, 4]);
+    expect(dispersionByClub(shots, 'carry').map((g) => g.stats.kind)).toEqual(['sd1', 'sd1']);
   });
   test('Every shot with fewer than 3 points has no ellipse', () => {
     expect(dispersionStats(synth([[0, 150], [1, 151]]), 'carry', 'all').ellipse).toBeNull();

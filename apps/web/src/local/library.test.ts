@@ -5,8 +5,8 @@ import { filterSessions, monthGrid, nextSort, readSort, sessionsByDate, sortSess
 const row = (o: Partial<SessionRow> & { id: string }): SessionRow =>
   ({ name: o.id, date: '2026-11-01', notes: '', handedness: 'right', createdAt: '2026-11-01T10:00:00Z', updatedAt: '', shotCount: 10, fileCount: 1, clubs: [], ...o }) as SessionRow;
 
-const a = row({ id: 'a', name: 'Alpha', date: '2026-11-07', shotCount: 48, notes: 'windy day', clubs: [{ club: 'Driver', count: 48 }], createdAt: '2026-11-07T10:00:00Z' });
-const b = row({ id: 'b', name: 'Bravo', date: '2026-10-28', shotCount: 71, clubs: [{ club: '7 Iron', count: 71 }], createdAt: '2026-10-28T10:00:00Z' });
+const a = row({ id: 'a', name: 'Alpha', date: '2026-11-07', shotCount: 48, notes: 'windy day', clubs: [{ club: 'Driver', count: 48, excluded: 0 }], createdAt: '2026-11-07T10:00:00Z' });
+const b = row({ id: 'b', name: 'Bravo', date: '2026-10-28', shotCount: 71, clubs: [{ club: '7 Iron', count: 71, excluded: 0 }], createdAt: '2026-10-28T10:00:00Z' });
 const c = row({ id: 'c', name: 'Charlie', date: '2026-10-28', shotCount: 71, createdAt: '2026-10-29T10:00:00Z' });
 const ids = (rs: SessionRow[]) => rs.map((r) => r.id);
 

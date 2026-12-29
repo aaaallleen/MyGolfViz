@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import type { DispersionStats } from '@fsa/analytics';
+import { dispersionStats, type DispersionStats } from '@fsa/analytics';
+import type { Measurements, Shot } from '@fsa/domain';
 import { SpreadPlot, spreadBounds } from './SpreadPlot';
 
 // x = lateral (right +), y = distance from the tee.
@@ -25,8 +26,8 @@ const noEllipse: DispersionStats = { ...base, points: [{ shotId: 'w', x: 1, y: 1
 const empty: DispersionStats = { ...base, points: [], centroid: null, ellipse: null };
 
 const groups = [
-  { key: 's1', label: 'Session 1', color: '#C98500', stats: base },
-  { key: 's2', label: 'Session 2', color: '#E66767', stats: noEllipse },
+  { key: 's1', color: '#C98500', stats: base },
+  { key: 's2', color: '#E66767', stats: noEllipse },
 ];
 const circle = (c: HTMLElement, id: string) => c.querySelector(`circle[data-shot-id="${id}"]`)!;
 
@@ -96,4 +97,22 @@ test('two plots with the same bounds and width share a viewBox', () => {
   const one = render(<SpreadPlot groups={[groups[0]!]} bounds={bounds} width={300} ariaLabel="a" />);
   const two = render(<SpreadPlot groups={[groups[1]!]} bounds={bounds} width={300} ariaLabel="b" />);
   expect(one.container.querySelector('svg')!.getAttribute('viewBox')).toBe(two.container.querySelector('svg')!.getAttribute('viewBox'));
+});
+
+test("an every-shot ellipse, tilted and stretched by a stray shot, stays inside the plot's viewBox", () => {
+  const pts: [number, number][] = [[-2, 150], [2, 153], [0, 149], [3, 156], [-3, 147], [-25, 118]];
+  const shots = pts.map(([lateral, carry], i) =>
+    ({ id: `p${i}`, club: '7 Iron', m: { lateral, carry, total: carry } as Measurements }) as unknown as Shot);
+  const stats = dispersionStats(shots, 'carry', 'all');
+  expect(stats.ellipse!.angleDeg).not.toBe(0);
+  const bounds = spreadBounds([stats])!;
+  const { container } = render(<SpreadPlot groups={[{ key: 'k', color: '#C98500', stats }]} bounds={bounds} width={400} ariaLabel="x" />);
+  const [, , w, h] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number);
+  const [a, b, c, d, e, f] = container.querySelector('[data-testid="ellipse"]')!.getAttribute('transform')!
+    .match(/matrix\(([^)]*)\)/)![1]!.split(' ').map(Number);
+  // The unit circle under matrix(a b c d e f) reaches e ± √(a² + c²) across and f ± √(b² + d²) down.
+  expect(e! - Math.hypot(a!, c!)).toBeGreaterThanOrEqual(0);
+  expect(e! + Math.hypot(a!, c!)).toBeLessThanOrEqual(w!);
+  expect(f! - Math.hypot(b!, d!)).toBeGreaterThanOrEqual(0);
+  expect(f! + Math.hypot(b!, d!)).toBeLessThanOrEqual(h!);
 });

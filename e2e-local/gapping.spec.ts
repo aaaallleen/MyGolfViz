@@ -4,7 +4,7 @@
 // session names and dates (2033-05, later than any other spec), never assumes its clubs are the only rows, and
 // its tests run in order on the sessions the first one imports.
 import { expect, test, type Page } from '@playwright/test';
-import { cspViolations, FIXTURES, importInto, signIn, trackCspViolations, withClub } from './helpers';
+import { cspViolations, FIXTURES, importInto, putSetting, signIn, trackCspViolations, withClub } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -14,6 +14,9 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   expect(cspViolations(page)).toEqual([]);
+  // The database is shared with every other spec: put back the choices these tests change.
+  await putSetting(page, 'ellipse.kind', 'sd1');
+  await putSetting(page, 'gapping.scope', { basis: 'last3', sessionId: null, shots: 'stock' });
 });
 
 const DRIVER = 'E2E Gap Driver';

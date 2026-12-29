@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  amountText, basisLine, countLine, dependencyNote, formatR, formatRShort, metricName, tickText, trendSentence, trendStep,
+  amountText, basisLine, countLine, outOfScopeLine, undrawnLine, dependencyNote, formatR, formatRShort, metricName, tickText, trendSentence, trendStep,
 } from './words';
 
 test('metricName: sentence case inside a sentence, capitals that carry meaning kept', () => {
@@ -98,4 +98,11 @@ test('formatRShort: r for a grid cell, no leading zero, a true minus', () => {
   expect(formatRShort(-0.003)).toBe('.00');
   expect(formatRShort(0.999)).toBe('+1');
   expect(formatRShort(-1)).toBe('−1');
+});
+
+test('undrawnLine and outOfScopeLine: picked shots the view leaves out', () => {
+  expect(undrawnLine(1)).toBe("1 picked shot isn't drawn here");
+  expect(undrawnLine(2)).toBe("2 picked shots aren't drawn here");
+  expect(outOfScopeLine(1)).toBe("1 picked shot isn't in these shots");
+  expect(outOfScopeLine(3)).toBe("3 picked shots aren't in these shots");
 });

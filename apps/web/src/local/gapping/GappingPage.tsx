@@ -64,10 +64,10 @@ export default function GappingPage() {
   }, [attempt]);
 
   const ordered = useMemo(() => orderSessions(rows ?? []), [rows]);
-  const session = rows ? chosenSession(rows, scope) : null;
+  const session = useMemo(() => (rows ? chosenSession(ordered, scope) : null), [rows, ordered, scope]);
   const perClub = useMemo(
-    () => gappingSessions(rows ?? [], scope.basis, session?.id ?? null),
-    [rows, scope.basis, session?.id],
+    () => gappingSessions(rows ?? [], scope.basis, session?.id ?? null, scope.shots),
+    [rows, scope.basis, session?.id, scope.shots],
   );
   const key = JSON.stringify([scope.basis, session?.id ?? null, [...perClub]]);
 
@@ -132,7 +132,8 @@ export default function GappingPage() {
   const shotsFailed = shotsFailedKey === key;
   const busy = loaded !== null && loaded.key !== key;
   const line = loaded && !shotsFailed
-    ? gappingLine(loaded.label, used.length, scope.shots === 'stock' ? inBasis.length - used.length : 0, scope.shots)
+    // Shots that make the table: a shot with no carry isn't in any row, so it isn't counted.
+    ? gappingLine(loaded.label, table.reduce((k, r) => k + r.n, 0), scope.shots === 'stock' ? inBasis.length - used.length : 0, scope.shots)
     : null;
   const groups = table.map((r) => ({ club: r.club, color: colors.get(r.club)!, stats: r.dispersion }));
   const clubOf = new Map(used.map((s) => [s.id, s.club ?? '']));

@@ -5,6 +5,9 @@ import { CompareFaceImpact } from './CompareFaceImpact';
 import type { Slot } from './compareState';
 import { SLOT_COLORS } from './slotColors';
 
+/** What the side view is drawn from; a shot missing any of them has no trajectory data. */
+const TRAJECTORY_KEYS = ['carry', 'height', 'launchV', 'descentV'] as const;
+
 /**
  * Every shot overlaid on the side view, the landing top view, the delivery top view and the club face, in slot
  * order. The faces are drawn the way A's session is set (`handedness`).
@@ -32,7 +35,11 @@ export function CompareDiagrams({ shots, handedness }: { shots: { slot: Slot; sh
           endLabels
         />
         {curves.filter((s) => s.curve === null).map((s) => (
-          <p key={s.slot} className="compare-note">{`Shot ${s.slot} has no trajectory data`}</p>
+          <p key={s.slot} className="compare-note">
+            {TRAJECTORY_KEYS.some((k) => !Number.isFinite(s.shot.m[k]))
+              ? `Shot ${s.slot} has no trajectory data`
+              : `Shot ${s.slot}'s launch, apex and descent don't make a flight path, so it isn't drawn`}
+          </p>
         ))}
       </section>
       <section className="compare-diagram">

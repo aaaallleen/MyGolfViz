@@ -19,6 +19,9 @@
 .explore-legend__swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 .explore-legend__scale { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
 .explore-legend__ramp { width: 160px; height: 10px; border-radius: var(--radius-pill); }
+.explore-legend__ramp--half { width: 80px; }
+.explore-legend__ramp--neg { border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
+.explore-legend__ramp--pos { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; }
 .explore-legend__hollow { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); margin-right: 6px; vertical-align: -1px; }
 
 /* Numbers beside the plot */
@@ -41,8 +44,6 @@
 .explore-moves__name { color: var(--text); min-width: 0; }
 .explore-moves__bar { height: 6px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
 .explore-moves__fill { display: block; height: 100%; border-radius: var(--radius-pill); }
-.explore-moves__fill--pos { background: #E66767; }
-.explore-moves__fill--neg { background: #5598E7; }
 .explore-moves__r { color: var(--text); text-align: right; }
 .explore-moves__n { color: var(--muted); text-align: right; }
 .explore-tag { margin-left: 6px; padding: 1px 6px; border-radius: var(--radius-pill); border: 1px solid var(--border-strong); font-size: 11px; color: var(--text-2); white-space: nowrap; }
@@ -100,4 +101,6 @@
   font-size: 12px; line-height: 1.4; color: var(--text-2); text-align: left; pointer-events: none;
 }
 .explore-matrix__tip span:first-child { color: var(--text); font-weight: 600; }
+/* The last column's tooltip hangs left from the cell's end, so it stays on screen in a narrow window. */
+.explore-matrix__tip[data-align="end"] { left: auto; right: 0; transform: none; }
 @media (prefers-reduced-motion: no-preference) { .explore-matrix { transition: opacity 150ms ease-out; } }

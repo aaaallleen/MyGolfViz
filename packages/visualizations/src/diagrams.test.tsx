@@ -191,3 +191,46 @@ test('face impact marks: the accessible name lists every mark', () => {
     'Driver face seen face-on, right-handed. Shot A struck 0.65 in toe and 0.02 in low. Shot B struck 0.30 in heel and 0.20 in high.',
   );
 });
+
+const label = (c: HTMLElement) => c.querySelector('svg')!.getAttribute('aria-label')!;
+
+test("face impact: the Inspector's accessible name, with and without a strike", () => {
+  expect(label(render(<FaceImpactDiagram {...face()} />).container)).toBe(
+    'Driver face seen face-on, right-handed. This shot struck 0.62 in toe and 0.30 in high. Fainter dots show 2 other shots.');
+  expect(label(render(<FaceImpactDiagram {...face({ selected: null, showOthers: false })} />).container)).toBe(
+    'Driver face seen face-on, right-handed. No impact location measured for this shot.');
+});
+
+test('face impact: a strike beyond the drawing sits at its edge, dashed, with a note; the name keeps the true value', () => {
+  const { container } = render(<FaceImpactDiagram category="driver" handedness="right" marks={[{ ...MARKS[0]!, x: 7, y: -5 }, MARKS[1]!]} />);
+  const far = container.querySelector('[data-role="impact-mark"][data-shot-id="A"]')!;
+  const dot = far.querySelector('circle')!;
+  expect(num(dot, 'cx')).toBeGreaterThanOrEqual(9);
+  expect(num(dot, 'cx')).toBeLessThanOrEqual(400 - 9);
+  expect(num(dot, 'cy')).toBeGreaterThanOrEqual(9);
+  expect(num(dot, 'cy')).toBeLessThanOrEqual(280 - 9);
+  expect(far).toHaveAttribute('data-clamped', 'true');
+  expect(container.querySelector('[data-role="impact-mark"][data-shot-id="B"]')).not.toHaveAttribute('data-clamped');
+  expect(role(container, 'off-grid-note')!.textContent).toBe('Dots at the edge struck beyond the grid');
+  expect(label(container)).toContain('Shot A struck 7.00 in toe and 5.00 in low.');
+  expect(label(container)).toContain('Dots at the edge struck beyond the grid.');
+});
+
+test("face impact: the Inspector's own dots stay on the drawing too; no note when every strike fits", () => {
+  const far = render(<FaceImpactDiagram {...face({ selected: { x: 6, y: 0 }, others: [{ x: -9, y: 4 }] })} />).container;
+  expect(num(role(far, 'selected-impact')!, 'cx')).toBeLessThanOrEqual(400);
+  expect(num(role(far, 'selected-impact')!, 'cx')).toBeGreaterThanOrEqual(0);
+  expect(num(role(far, 'other-impact')!, 'cy')).toBeGreaterThanOrEqual(0);
+  expect(role(far, 'off-grid-note')).not.toBeNull();
+  expect(role(render(<FaceImpactDiagram {...face()} />).container, 'off-grid-note')).toBeNull();
+});
+
+test('face impact: strikes that are not finite numbers are left out of the drawing and of the name', () => {
+  const { container } = render(<FaceImpactDiagram category="driver" handedness="right" marks={[MARKS[0]!, { ...MARKS[1]!, x: Number.NaN }]} />);
+  expect(roles(container, 'impact-mark')).toHaveLength(1);
+  expect(label(container)).not.toContain('Shot B');
+  const sel = render(<FaceImpactDiagram {...face({ selected: { x: Number.NaN, y: 0.1 }, others: [{ x: 0.1, y: Number.NaN }, { x: 0.2, y: 0.1 }] })} />).container;
+  expect(roles(sel, 'selected-impact')).toHaveLength(0);
+  expect(roles(sel, 'other-impact')).toHaveLength(1);
+  expect(label(sel)).toBe('Driver face seen face-on, right-handed. No impact location measured for this shot. Fainter dots show 1 other shot.');
+});

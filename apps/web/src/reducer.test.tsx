@@ -266,6 +266,34 @@ describe('store', () => {
     expect(result.current.details.name).toBe('New session');
   });
 
+  test("changing the Ellipse after clear() keeps the undo, and the undo keeps the new Ellipse", async () => {
+    const { result } = renderHook(() => useWorkingSet(), { wrapper });
+    await act(async () => { await result.current.addFiles([mkFile()]); });
+    let undo: (() => void) | null = null;
+    act(() => { undo = result.current.clear(); });
+    act(() => { result.current.setEllipseKind('all'); });
+    act(() => { undo!(); });
+    expect(result.current.staged).toHaveLength(1);
+    expect(result.current.ellipseKind).toBe('all');
+  });
+
+  test('a landing change after clear() keeps the undo, which brings back the landing from before the clear', async () => {
+    const { result } = renderHook(() => useWorkingSet(), { wrapper });
+    await act(async () => { await result.current.addFiles([mkFile()]); });
+    act(() => { result.current.setLandingMode('total'); });
+    let undo: (() => void) | null = null;
+    act(() => { undo = result.current.clear(); });
+    expect(result.current.landingMode).toBe('carry');
+    act(() => { undo!(); });
+    expect(result.current.staged).toHaveLength(1);
+    expect(result.current.landingMode).toBe('total');
+
+    act(() => { undo = result.current.clear(); });
+    act(() => { result.current.setLandingMode('total'); });
+    act(() => { undo!(); });
+    expect(result.current.staged).toHaveLength(1);
+  });
+
   test('clear() with nothing to clear returns no undo', () => {
     const { result } = renderHook(() => useWorkingSet(), { wrapper });
     let undo: (() => void) | null = () => {};

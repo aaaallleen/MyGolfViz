@@ -29,6 +29,14 @@ describe('ShotPatternPanel ellipse choice', () => {
     expect(screen.getByText(/^1σ covariance ellipse per club/)).toBeInTheDocument();
   });
 
+  test('1 SD shows the covariance caption with its expected coverage and the observed count', () => {
+    renderPanel('sd1');
+    const inside = dispersionByClub(shots, 'carry', 'sd1')[0]!.stats.observedInside;
+    expect(screen.getByText(
+      `1σ covariance ellipse per club · about 39% expected coverage if shots were bivariate normal · observed: ${inside} of 5 shots inside. Cross: each club's mean landing.`,
+    )).toBeInTheDocument();
+  });
+
   test('Every shot shows its own caption with all shots inside', () => {
     renderPanel('all');
     expect(screen.getByText(
@@ -51,4 +59,34 @@ test('the distance axis reaches past an every-shot ellipse, not just the dots', 
   const topView = container.querySelector('.fsa-dispersion')!;
   const ticks = Array.from(topView.querySelectorAll('text[text-anchor="middle"]')).map((t) => Number(t.textContent));
   expect(Math.max(...ticks)).toBeGreaterThanOrEqual(e.cy + e.halfY);
+});
+
+describe('ShotPatternPanel caption for clubs with no ellipse', () => {
+  const panel = (all: Shot[]) => {
+    const groups = dispersionByClub(all, 'carry', 'sd1').map((g) => ({ ...g, color: '#123456' }));
+    render(
+      <ShotPatternPanel shots={all} groups={groups} mode="carry" onMode={() => {}} ellipseKind="sd1" onEllipseKind={() => {}}
+        selectedId={null} onSelect={() => {}} highlightClub={null} />,
+    );
+  };
+  const iron = (i: number, carry: number) => ({ ...shot(100 + i, 0, carry), club: '7 Iron' }) as Shot;
+  const caption = () => [...document.querySelectorAll('.panel__note')].map((p) => p.textContent!).find((t) => /ellipse/i.test(t))!;
+
+  test("a club whose 3+ shots lie in a line isn't called a club with fewer than 3 shots", () => {
+    panel([...shots, iron(1, 150), iron(2, 155), iron(3, 160), iron(4, 165)]);
+    expect(caption()).not.toMatch(/fewer than 3/);
+    expect(caption()).toMatch(/Clubs whose shots lie in a line have no ellipse\./);
+  });
+
+  test('a club with 2 shots still gets the fewer-than-3 note', () => {
+    panel([...shots, iron(1, 150), iron(2, 155)]);
+    expect(caption()).toMatch(/Clubs with fewer than 3 shots have no ellipse\./);
+    expect(caption()).not.toMatch(/in a line/);
+  });
+
+  test('only shots in a line: no "needs 3 shots" message', () => {
+    panel([iron(1, 150), iron(2, 155), iron(3, 160)]);
+    expect(caption()).not.toMatch(/at least 3/);
+    expect(caption()).toMatch(/in a line/);
+  });
 });

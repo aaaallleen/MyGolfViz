@@ -41,6 +41,14 @@ describe('useEllipsePreference', () => {
     expect(putSetting).not.toHaveBeenCalled();
   });
 
+  test('a saved null (never chosen) leaves 1 SD and saves nothing', async () => {
+    getSetting.mockResolvedValue(null);
+    const { result } = setup();
+    await flush();
+    expect(result.current.ellipseKind).toBe('sd1');
+    expect(putSetting).not.toHaveBeenCalled();
+  });
+
   test('a change made while loading wins and is saved; the late answer does not overwrite it', async () => {
     let answer!: (v: string) => void;
     getSetting.mockReturnValue(new Promise((r) => { answer = r as (v: string) => void; }));
