@@ -1,0 +1,176 @@
+// Keeps the user manual (docs/manual.md) in step with itself and with the app: links and images resolve,
+// the agreed sections exist, and later checks tie its content to the code.
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { describe, expect, test } from 'vitest';
+
+const ROOT = resolve(__dirname, '..');
+const MANUAL_PATH = join(ROOT, 'docs', 'manual.md');
+const MANUAL = readFileSync(MANUAL_PATH, 'utf8');
+
+/** The text with fenced code blocks blanked out, so headings and links inside them don't count. */
+function prose(text: string): string {
+  let fenced = false;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+        return '';
+      }
+      return fenced ? '' : line;
+    })
+    .join('\n');
+}
+
+function heading(line: string): { level: number; title: string } | null {
+  const m = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+  return m ? { level: m[1].length, title: m[2] } : null;
+}
+
+/** The body after the heading `title` at `level`, up to the next heading of the same or a higher level. '' if missing. */
+function section(level: 2 | 3 | 4, title: string, within: string = MANUAL): string {
+  const lines = prose(within).split('\n');
+  const start = lines.findIndex((l) => {
+    const h = heading(l);
+    return h?.level === level && h.title === title;
+  });
+  if (start < 0) return '';
+  const body: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    const h = heading(line);
+    if (h && h.level <= level) break;
+    body.push(line);
+  }
+  return body.join('\n');
+}
+
+/** Every heading of `level` inside `within`, with its body. */
+function subsections(level: 3 | 4, within: string): { title: string; body: string }[] {
+  const out: { title: string; body: string[] }[] = [];
+  let current: { title: string; body: string[] } | null = null;
+  for (const line of prose(within).split('\n')) {
+    const h = heading(line);
+    if (h && h.level === level) {
+      current = { title: h.title, body: [] };
+      out.push(current);
+    } else if (h && h.level < level) {
+      current = null;
+    } else if (current) {
+      current.body.push(line);
+    }
+  }
+  return out.map((s) => ({ title: s.title, body: s.body.join('\n') }));
+}
+
+function h2s(text: string): string[] {
+  return prose(text)
+    .split('\n')
+    .map(heading)
+    .filter((h): h is { level: number; title: string } => h?.level === 2)
+    .map((h) => h.title);
+}
+
+function firstLine(body: string): string {
+  return body.split('\n').find((l) => l.trim() !== '')?.trim() ?? '';
+}
+
+/** GitHub's heading anchor: lowercase, keep letters, marks, digits, _, spaces and hyphens, spaces become hyphens. */
+function githubSlug(title: string): string {
+  return title
+    .replace(/[`*]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
+    .replace(/ /g, '-');
+}
+
+function anchors(text: string): Set<string> {
+  const seen = new Map<string, number>();
+  const out = new Set<string>();
+  for (const line of prose(text).split('\n')) {
+    const h = heading(line);
+    if (!h) continue;
+    const slug = githubSlug(h.title);
+    const n = seen.get(slug) ?? 0;
+    seen.set(slug, n + 1);
+    out.add(n === 0 ? slug : `${slug}-${n}`);
+  }
+  return out;
+}
+
+/** Link and image targets: [text](target) and ![alt](target "title"). */
+function targets(text: string): string[] {
+  return [...prose(text).matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => m[1]);
+}
+
+function missingTargets(text: string): string[] {
+  return targets(text)
+    .filter((t) => !/^(https?:|mailto:|#)/.test(t))
+    .filter((t) => !existsSync(resolve(dirname(MANUAL_PATH), decodeURIComponent(t.split('#')[0]))));
+}
+
+function brokenAnchors(text: string): string[] {
+  const known = anchors(text);
+  return targets(text)
+    .filter((t) => t.startsWith('#'))
+    .filter((t) => !known.has(decodeURIComponent(t.slice(1))));
+}
+
+describe('manual helpers', () => {
+  const sample = ['# T', '## A', 'a body', '### A1', 'a1 body', '#### deep', 'deep body', '### A2', 'a2', '## B', 'b'].join('\n');
+
+  test('section stops at the next heading of the same or a higher level', () => {
+    expect(section(2, 'A', sample)).toBe(['a body', '### A1', 'a1 body', '#### deep', 'deep body', '### A2', 'a2'].join('\n'));
+    expect(section(3, 'A1', sample)).toBe(['a1 body', '#### deep', 'deep body'].join('\n'));
+    expect(section(3, 'Missing', sample)).toBe('');
+  });
+
+  test('subsections keeps deeper headings in their parent body', () => {
+    expect(subsections(3, section(2, 'A', sample))).toEqual([
+      { title: 'A1', body: ['a1 body', '#### deep', 'deep body'].join('\n') },
+      { title: 'A2', body: 'a2' },
+    ]);
+  });
+
+  test('headings inside code fences are ignored', () => {
+    expect(h2s(['## Real', '```', '## Not a heading', '```'].join('\n'))).toEqual(['Real']);
+  });
+
+  test('firstLine skips blank lines', () => {
+    expect(firstLine('\n\n  **Unit:** mph\nmore')).toBe('**Unit:** mph');
+  });
+
+  test('githubSlug follows GitHub anchors', () => {
+    expect(githubSlug("The app's own numbers")).toBe('the-apps-own-numbers');
+    expect(githubSlug('r and ρ')).toBe('r-and-ρ');
+    expect(githubSlug('Edit shots, Exclude and Stock only')).toBe('edit-shots-exclude-and-stock-only');
+  });
+
+  test('a repeated heading gets a numbered anchor', () => {
+    expect([...anchors('## Club\n### Club')]).toEqual(['club', 'club-1']);
+  });
+});
+
+describe('manual links', () => {
+  test('every relative link and image in the manual points to a file that exists', () => {
+    expect(missingTargets(MANUAL)).toEqual([]);
+  });
+
+  test('every #anchor in the manual matches a heading', () => {
+    expect(brokenAnchors(MANUAL)).toEqual([]);
+  });
+
+  test('the manual has the agreed top-level sections in order', () => {
+    expect(h2s(MANUAL)).toEqual([
+      'Contents',
+      'Two versions',
+      'Getting started',
+      'The screens',
+      'The metrics',
+      "The app's own numbers",
+      'Reading your numbers',
+      'Your data',
+      'Limits',
+    ]);
+  });
+});
