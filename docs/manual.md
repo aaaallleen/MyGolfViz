@@ -649,60 +649,278 @@ MyGolfViz shows the value but doesn't adjust any distance for it.
 
 ## The app's own numbers
 
-The numbers MyGolfViz works out from your shots.
+These are the numbers MyGolfViz works out from your shots. Each one uses only the shots in view: your club and
+file filters, and without excluded shots unless you choose **All shots**. A shot with no value for a
+measurement is left out of that measurement's numbers, and "n 89 of 91" tells you how many shots had it.
 
 ### Averages and spread (SD)
 
-To be written.
+- **Average.** The Overview tiles and the Clubs table show the mean: add up the values, then divide by the
+  number of shots.
+- **Spread (SD).** The "±" after an average is the standard deviation. It is the typical distance of a shot
+  from the average. When shots scatter evenly around the average, about two shots in three fall within ± 1 SD.
+  Smaller is more consistent. SD needs at least 2 shots.
+- **Mean lateral is signed.** Lefts and rights cancel each other out. A mean lateral near 0 can hide a wide
+  spread, so look at the Lateral SD too.
+
+Other averages:
+- **Shot Inspector, "Against session average".** The shot against the average of the same club's shots in the
+  current view.
+- **Face impact, "Session pattern".** The average strike and its spread (SD) across the club's shots that have
+  impact data.
+- **Backspin ≈ and Sidespin ≈.** Estimates split from total spin and spin axis. Backspin is spin × cos(axis) and
+  sidespin is spin × sin(axis).
 
 ### Medians and bands
 
-To be written.
+Progression and Gapping mostly use the **median**: the middle value once the shots are lined up from smallest
+to largest. Half the shots are below it and half above, so one mishit doesn't drag it.
+
+A **band** shows how wide the middle of your shots is:
+
+- **P25–P75** is the middle half of your shots: a quarter are below the band and a quarter above.
+- **P10–P90** is the middle 80%: a tenth are below the band and a tenth above.
+
+A Progression tile's **Details** also lists **potential outliers**: shots further outside the P25–P75 band than
+1.5 times its width. They need at least 4 shots. They are flagged, never removed.
 
 ### Dispersion ellipses
 
-To be written.
+Each club gets an ellipse around its landing spots, once it has at least 3 shots that aren't all in a straight
+line. The **cross** is the club's average landing spot.
+
+- **1 SD** draws the ellipse from how carry and lateral vary, together and against each other. If your shots
+  scattered like a bell curve in both directions, about 39% of them would land inside. The caption tells you how
+  many actually did. (In two directions at once, a 1 SD ellipse holds 39%, not the two-thirds of one direction.)
+- **Every shot** keeps the same shape but enlarges it until every shot is inside. It shows your widest miss.
+
+If a club has too few shots, the plot says so. If its shots lie in a line, it says "Shots in a line: no
+ellipse".
 
 ### Carry and Total views
 
-To be written.
+- **Carry** plots where each ball first landed: its lateral distance against its carry.
+- **Total** plots the same lateral distance against total distance. Files report the lateral position only where
+  the ball landed, not where it stopped. So this view is a mix of the two, not where the ball came to rest.
 
 ### Progression tiles
 
-To be written.
+**Which sessions.** Sessions with the chosen club, numbered S1, S2, … oldest first. "Last 6" means the six most
+recent sessions with that club. With **Stock shots only**, a session whose shots of that club are all excluded
+still counts as one of the six, and shows no value.
+
+**Metric tiles** (Carry, Spin, Club path, …):
+- The line is each session's median, and the shaded band is P25–P75 or P10–P90.
+- The headline is the latest session's median.
+- The change line compares it with the previous session that has a value, for example "↓ −5.8 yd since S1". The
+  sign is the plain difference, so for signed measurements minus means further left, down, heel or behind.
+
+**Accuracy tiles** (Lateral (landing), Launch direction (H), Curve distance):
+- **Distance from the line (median)** is how far off line you are, whichever side.
+- **Bias (signed median)** is which side you tend to miss on.
+- A target range on these tiles applies to the distance, so it can't be negative.
+
+**Variation tiles** (Carry variation (SD), Direction variation (lateral SD)):
+- Each session's SD. It needs at least 2 shots. Lower is more consistent.
+- The change line adds "more consistent" or "less consistent".
+
+**Target range.** The share of a session's shots inside the range you set, ends included.
+
+**Special tiles:**
+- **Mishit frequency**: the share of each session's shots you excluded. It always counts every shot, whatever
+  the Shots switch says.
+- **Speed & smash**: median club speed against median ball speed, and median smash factor.
+- **Impact location**:
+  - The headline is the average distance of your strikes from the face centre.
+  - The heat map uses 0.5 in squares. Strikes beyond the grid are counted in its edge squares.
+  - The heel is always on the left of this map, for every golfer.
+- **Dispersion by session**: one ellipse per session. "W × D yd" is the ellipse's width and depth (2 SD each in 1
+  SD mode), and "k of n inside" counts the shots inside it. **Overlaid** shows the latest 8 sessions at most.
+- **Club gapping**: every club over the chosen sessions, as a median carry with a P25–P75 bar. A club *overlaps*
+  the next when their bars overlap.
 
 ### Gaps and consistency
 
-To be written.
+The Gapping page's columns, exactly:
+
+- **Stock carry**: the median carry. **Total**: the median total.
+- **Short – long and Left – right**: the club's average carry and average lateral, plus and minus the size of
+  its ellipse, rounded to whole yards. In 1 SD mode that is the average ± 1 SD. These ranges are centred on the
+  average, while Stock carry is the median, so the two can differ a little.
+- **Gap to next**: this club's stock carry minus the next shorter club's.
+  - **overlaps** when this club's short end is shorter than the next club's long end.
+  - **hole** when the gap is at least 1.75 times your median gap. This needs 3 or more gaps.
+- **Consistency**: a score from 0 to 100 for how tightly the club lands, distance and direction together. It
+  needs 6 or more shots with both carry and lateral.
+  - The spread is √(carry SD² + lateral SD²), as a percentage of stock carry.
+  - A spread of 3% or less scores 100, and 15% or more scores 0, in a straight line between.
+  - Example: a 150 yd 7 iron with a carry SD of 6 yd and a lateral SD of 8 yd has a spread of 10 yd. That is
+    6.7% of its carry, which scores about 69.
+  - The **±** shows how much the score could still move with this few shots. It shrinks as you hit more shots.
+- **Shots**: the shots with a carry value. **few shots** under 5.
+
+"Last 3 sessions" is counted per club: each club's own last three sessions with that club. With **Stock only**,
+a session where all of that club's shots are excluded is skipped.
 
 ### What changed from A
 
-To be written.
+Compare's table gives each shot's value and its difference from A (that shot minus A), with the unit.
+- The difference has no R or L. A plus sign means further right, up, toward the toe, higher or further ahead
+  than A.
+- "n/a" means one of the two shots has no value.
+- Rows are sorted by the biggest change, measured against how much that measurement usually varies. For example,
+  8 yd of carry counts about as much as 400 rpm of spin, 3 mph of ball speed or 1.5° of face to path.
 
 ### Correlation (r and ρ)
 
-To be written.
+Explore measures how two measurements move together across your shots. It uses only shots that have both.
+
+- **r** (Pearson's correlation) runs from −1 to +1.
+  - **+** means they rise together.
+  - **−** means one falls as the other rises.
+  - **0** means no straight-line link.
+  - It needs at least 3 shots, and some spread in both measurements.
+- **ρ** (Spearman's rho) asks the same question of the shots' ranks rather than their values. It catches a link
+  that is steady but not a straight line, and one odd shot moves it less. If r and ρ differ a lot, one or two
+  shots may be driving r.
+- **The sentence** comes from the trend line through the dots. For example, "Each 1° of face to path further
+  right goes with 3.6° of spin axis further right". The step (1°, 10 yd, …) is sized to the spread of X. When
+  the line is flat, it says "almost no change".
+- **Picked shots.** While shots are picked, every number describes only them.
+
+**Correlation is not causation.** Two numbers moving together doesn't prove that one causes the other. Use
+Explore to find what to look at, then check it in your swing.
 
 ### Correlation strength
 
-To be written.
+The word after r comes from its size, whatever its sign:
+
+| r (either sign) | Word |
+|---|---|
+| 0.7 or more | strong |
+| 0.4 to under 0.7 | moderate |
+| 0.2 to under 0.4 | weak |
+| under 0.2 | none |
 
 ### Dependent pairs
 
-To be written.
+Some pairs move together because the launch monitor works one out from the other, or because they are tied
+physically. A strong r between them is expected, not a discovery. Explore tags them **dependent** and gives the
+reason under the plot.
+
+| Pair | Why they move together |
+|---|---|
+| Carry and Total | Total is carry plus roll |
+| Roll and Total | Total is carry plus roll |
+| Face to path and Face to target | Face to path is face to target minus club path |
+| Face to path and Club path | Face to path is face to target minus club path |
+| Smash factor and Ball speed | Smash factor is ball speed divided by club speed |
+| Smash factor and Club speed | Smash factor is ball speed divided by club speed |
+| Attack angle and Low point | The low point largely sets the attack angle |
+| Dynamic loft and Spin loft | Spin loft is roughly dynamic loft minus attack angle |
+| Flight time and Apex height | Higher shots stay in the air longer |
+| Curve and Lateral | The curve is part of the lateral miss |
 
 ### Few shots
 
-To be written.
+With only a few shots, every number can swing a long way on one swing. MyGolfViz warns you:
+
+- **Under 5 shots:**
+  - Progression draws a hollow point and says "few shots".
+  - Gapping says "few shots".
+  - Explore says "Few shots: read with care".
+  - Matrix cells fade.
+- **Minimums:**
+  - An SD needs 2 shots.
+  - An ellipse needs 3.
+  - r needs 3.
+  - Gapping's consistency score needs 6.
 
 ## Reading your numbers
 
-Worked questions that put the numbers to use.
+Some common questions, and where to look.
+
+**Why does my ball curve right?** (right-handed)
+- Open [Explore](#explore) with the *Slice diagnosis* preset: face to path against spin axis.
+- If the dots run from bottom left to top right with a strong r, your face is open to your path, and that is
+  what curves the ball. Look at the average [Face to path](#face-to-path). Several degrees R explains a slice.
+- With a driver, also check [Lateral impact](#lateral-impact). Heel strikes add fade spin.
+
+**Why does it start left or right of where I aim?**
+- Use the *Start direction* preset, or the Direction matrix. [Launch H](#launch-h) follows
+  [Face to target](#face-to-target) far more than [Club path](#club-path).
+- If the ball starts right, the face was pointing right at impact.
+
+**Is my strike centred?**
+- In the Shot Inspector, open **Face impact** with **Show session impacts** on. The session pattern gives your
+  average strike and its spread.
+- Over time, add Progression's **Impact location** tile. A falling "distance from face centre" means a more
+  centred strike.
+- [Smash factor](#smash-factor) usually rises when strikes get more central.
+
+**Why does my ball balloon or drop out of the sky?**
+- Use the Trajectory matrix. High [Spin](#spin) climbs and balloons, and low spin drops.
+- Spin follows [Spin loft](#spin-loft) and where you strike the face vertically. Spin loft rises when you add
+  loft at impact or hit down steeply, and more spin loft means more spin.
+
+**Are my clubs evenly spaced?**
+- Open [Gapping](#gapping) with **Stock only**. Look at **Gap to next**.
+- **overlaps** means two clubs land in the same window, so one of them may be redundant. **hole** means a
+  distance you can't cover well.
+- Check **Shots** first: gaps from "few shots" clubs are rough.
+
+**Am I getting more consistent?**
+- In [Progression](#progression), watch **Carry variation (SD)** and **Direction variation (lateral SD)** fall,
+  and the **Dispersion by session** ellipses shrink.
+- Compare sessions with similar shot counts, since few shots make any number jumpy.
+
+**Is this number good?** This manual explains what each number means, not what a good value is for your speed
+and club. Compare yourself with yourself: Progression shows whether you are moving the right way.
 
 ## Your data
 
-Where your data lives and who can see it.
+**Browser viewer.** Nothing is stored. Your files are read inside the tab, and closing or refreshing it ends the
+analysis.
+
+**Mac app.** Everything stays on your Mac, in `~/Library/Application Support/MyGolfViz`:
+
+- the library (a database of your sessions, shots, exclusions and settings);
+- a copy of every CSV file you imported, so the original is kept even if you delete yours. Copies that no
+  session uses any more are cleaned up when the app starts;
+- `backups/`: a copy of the database, saved before any upgrade changes it;
+- `logs/`: the app's logs, useful when something goes wrong.
+
+The app menu has **Open Data Folder** and **Open Logs**. Installing a newer version keeps your data. Deleting a
+session removes it from MyGolfViz but never touches the CSV files on your computer. Nothing is sent anywhere.
+
+Only one copy of the app can use the data folder at a time. Opening it again brings the open window forward.
+Don't run `npm run local` while the app is open: they share the same folder.
 
 ## Limits
 
-What MyGolfViz doesn't do, or doesn't do yet.
+- **Files.**
+  - MyGolfViz reads FlightScope Mevo Gen 2 CSV exports. The column names were checked against a few real
+    exports, so other FlightScope models or app versions may need changes.
+  - Other launch monitors' files usually won't load ("This does not look like a FlightScope export"). If one
+    does, its columns may be read wrongly.
+  - Files in metres or km/h are converted. The app shows yards, mph, feet and inches only.
+- **Drawings are illustrations.**
+  - The flight paths (side view, 3D flight, Compare) are drawn from the measurements, not tracked.
+  - The club views use a generic head for each club type.
+  - The spin ball is slowed down 50 times.
+- **Total view.** It is a hybrid of where the ball landed and how far it went in total, not where it stopped.
+- **No adjustments.** Distances aren't adjusted for altitude, temperature or indoor and outdoor play. The mode
+  column is shown but not used.
+- **Left-handed golfers.** R and L are never flipped. Progression's impact heat map always shows the heel on the
+  left.
+- **Mac app.**
+  - Apple Silicon Macs only, not Windows or Intel Macs.
+  - It isn't signed, so macOS asks you to allow it on first launch. See the [README](../README.md#install-and-first-launch).
+- **Screens.**
+  - Made for a computer screen; phones aren't supported.
+  - Compare holds up to 4 shots.
+  - Explore's plot shows one pair at a time.
+- **Not there yet.**
+  - Backup, restore or export screens (the data folder is yours to copy).
+  - Syncing between computers.
+  - Automatic mishit detection (a mishit is a shot you excluded).

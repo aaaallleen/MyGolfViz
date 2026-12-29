@@ -3,7 +3,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { FIELD_DEFS, unitSuffix } from '@fsa/domain';
+import { DEPENDENT_PAIRS, strength } from '@fsa/analytics';
+import { FIELD_DEFS, fieldDef, unitSuffix } from '@fsa/domain';
 import { LOCAL_NAV, PUBLIC_NAV } from '../apps/web/src/mode';
 
 const ROOT = resolve(__dirname, '..');
@@ -222,5 +223,30 @@ describe('manual: the metrics', () => {
 
   test('the metrics section has no entry the app does not know', () => {
     expect(subsections(4, metrics()).map((s) => s.title).sort()).toEqual(FIELD_DEFS.map((f) => f.label).sort());
+  });
+});
+
+describe("manual: the app's own numbers", () => {
+  const numbers = () => section(2, "The app's own numbers");
+
+  test('every dependent pair Explore flags is explained', () => {
+    const text = section(3, 'Dependent pairs', numbers());
+    for (const d of DEPENDENT_PAIRS) {
+      const pair = `${fieldDef(d.a).label} and ${fieldDef(d.b).label}`;
+      expect(text, pair).toContain(fieldDef(d.a).label);
+      expect(text, pair).toContain(fieldDef(d.b).label);
+    }
+  });
+
+  test('the strength words match the cut-offs the app uses', () => {
+    const text = section(3, 'Correlation strength', numbers());
+    for (const [word, cut] of [['strong', 0.7], ['moderate', 0.4], ['weak', 0.2]] as const) {
+      expect(strength(cut)).toBe(word);
+      expect(text, word).toMatch(new RegExp(`${word}[^\\n]*${cut}|${cut}[^\\n]*${word}`));
+    }
+  });
+
+  test('no section is left as a placeholder', () => {
+    expect(MANUAL).not.toContain('To be written.');
   });
 });
