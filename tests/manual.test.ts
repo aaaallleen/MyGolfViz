@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { FIELD_DEFS, unitSuffix } from '@fsa/domain';
 import { LOCAL_NAV, PUBLIC_NAV } from '../apps/web/src/mode';
 
 const ROOT = resolve(__dirname, '..');
@@ -201,5 +202,25 @@ describe('manual: the screens', () => {
   test('The screens covers every page in the nav', () => {
     const titles = screens().map((s) => s.title);
     for (const name of navScreenNames()) expect(titles.some((t) => t.includes(name)), name).toBe(true);
+  });
+});
+
+describe('manual: the metrics', () => {
+  const GROUP = { ball: 'Ball', club: 'Club', impact: 'Impact', environment: 'Environment' } as const;
+  const metrics = () => section(2, 'The metrics');
+
+  test.each(FIELD_DEFS.map((f) => [f.label, f] as const))('%s has an entry under its group', (label, f) => {
+    expect(section(4, label, section(3, GROUP[f.group], metrics()))).not.toBe('');
+  });
+
+  test.each(FIELD_DEFS.map((f) => [f.label, f] as const))("%s's fact line has its unit, and a sign exactly when signed", (label, f) => {
+    const fact = firstLine(section(4, label, metrics()));
+    expect(fact).toMatch(/^\*\*Unit:\*\* /);
+    expect(fact).toContain(unitSuffix(f.key).trim() || 'none');
+    expect(fact.includes('**Sign:**')).toBe(f.direction !== null);
+  });
+
+  test('the metrics section has no entry the app does not know', () => {
+    expect(subsections(4, metrics()).map((s) => s.title).sort()).toEqual(FIELD_DEFS.map((f) => f.label).sort());
   });
 });

@@ -104,7 +104,7 @@ there, before you import. Most files show a few, because every column the file d
 | Row N: cannot read "…" | That one cell couldn't be read and is treated as no value. |
 | Row N has … cells … skipped | The row has the wrong number of cells and is left out. |
 | Row N has no measurements | The row has a club but no numbers. |
-| Face to path does not match … / Smash factor does not match … | The file's own numbers disagree with each other (see [The metrics](#the-metrics)). |
+| Face to path does not match … / Smash factor does not match … | The file's own numbers disagree with each other (see [Face to path](#face-to-path) and [Smash factor](#smash-factor)). |
 | Read as Windows-1252 | The file wasn't saved as UTF-8. Check that names with accents look right. |
 
 A file that can't be used at all says **Cannot analyze** with the reason: it's empty, it doesn't look like a
@@ -414,15 +414,238 @@ Both versions offer **Undo** for a few seconds after **Exclude all** and **Inclu
 
 ## The metrics
 
-What each measurement means, its sign, what changes it and what it changes.
+What each measurement means, its sign, what changes it and what it changes. The names are the ones the app uses.
+
+**How signs are shown.** A number with a direction is shown without a minus sign, followed by a word: "3.1° R",
+"1.3° down", "0.47 in heel", "2.9 in ahead". A value of exactly 0 has no word, except on the face, where it reads
+"centered".
+
+**Right and left.** R and L always mean right and left of the target line, as the launch monitor reports them.
+MyGolfViz never flips them. The words *open*, *closed*, *in-to-out*, *draw* and *fade* below are for a
+right-handed golfer. For a left-handed golfer they mirror: an open face points left (L), and a fade curves left.
+Handedness changes only the drawings, never the numbers.
+
+**Missing values.** "–" means the file had no value. It is never treated as zero, and averages skip it.
 
 ### Ball
 
+What the ball did.
+
+#### Ball speed
+
+**Unit:** mph
+
+How fast the ball leaves the face. It comes from club speed times the quality of the strike (see
+[Smash factor](#smash-factor)). Ball speed is the biggest single factor in how far the ball goes.
+
+#### Launch V
+
+**Unit:** °
+
+The vertical launch angle: how steeply the ball leaves the ground. It is set mostly by
+[Dynamic loft](#dynamic-loft), and comes out a little lower than it. Hitting up on the ball and striking high on
+a driver's face both raise it. Launch V and [Spin](#spin) together shape the flight: how high it climbs and how
+far it carries.
+
+#### Launch H
+
+**Unit:** ° · **Sign:** R = starts right of the target line, L = starts left
+
+The start direction. It is set mostly by where the face points ([Face to target](#face-to-target)), and a little
+by [Club path](#club-path). *Rule of thumb: the face sets the start line.*
+
+#### Spin
+
+**Unit:** rpm
+
+How fast the ball spins, in revolutions per minute. More [Spin loft](#spin-loft) and more speed give more spin. A
+strike low on the face adds spin, and a strike high on a driver's face takes some away. Spin holds the ball up:
+too much and it balloons and falls short, too little and it drops out of the air. More spin also means a steeper
+landing and less roll.
+
+#### Spin axis
+
+**Unit:** ° · **Sign:** R = axis tilted right (the ball curves right), L = tilted left (curves left)
+
+The tilt of the axis the ball spins around. At 0 the ball spins straight backwards and doesn't curve. The tilt
+comes mostly from [Face to path](#face-to-path). With woods, a strike toward the toe tilts it left (draw) and one
+toward the heel tilts it right (fade). This is the "gear effect". Spin axis decides [Curve](#curve).
+
+#### Carry
+
+**Unit:** yd
+
+The distance the ball flies before it first lands. It comes from ball speed, launch and spin together. Carry is
+the distance that matters most for clearing hazards and for choosing a club (see [Gapping](#gapping)).
+
+#### Total
+
+**Unit:** yd
+
+Carry plus [Roll](#roll): where the ball comes to rest, along the target line.
+
+#### Roll
+
+**Unit:** yd
+
+How far the ball runs after landing: Total minus Carry. A steep [Descent angle](#descent-angle) and lots of spin
+mean less roll. Firm or soft ground matters too, and the launch monitor can only estimate it.
+
+#### Apex height
+
+**Unit:** ft
+
+The highest point of the flight. Higher launch, more spin and more ball speed make it higher. A higher apex
+usually means a steeper landing.
+
+#### Flight time
+
+**Unit:** s
+
+How long the ball is in the air, in seconds. It rises and falls with apex height.
+
+#### Descent angle
+
+**Unit:** °
+
+How steeply the ball comes down. A steeper landing stops sooner, which helps approach shots hold a green. A
+shallow landing rolls further.
+
+#### Lateral
+
+**Unit:** yd · **Sign:** R = landed right of the target line, L = landed left
+
+How far right or left of the target line the ball landed. It is the start direction plus the [Curve](#curve).
+The dispersion plots use it.
+
+#### Curve
+
+**Unit:** yd · **Sign:** R = curved right, L = curved left
+
+How far the ball curved away from its start line by the time it landed. It comes from [Spin axis](#spin-axis).
+For a right-handed golfer, a curve right is a fade (a big one is a slice), and a curve left is a draw (a big one
+is a hook).
+
 ### Club
+
+What the club did at impact.
+
+#### Club speed
+
+**Unit:** mph
+
+How fast the club head is moving just before impact. More club speed gives more ball speed, if the strike is
+good.
+
+#### Smash factor
+
+**Unit:** none
+
+Ball speed divided by club speed: how well the strike turns club speed into ball speed. Off-centre strikes and a
+large [Spin loft](#spin-loft) lower it. *Rule of thumb: about 1.50 is the most a driver can reach. Lofted clubs
+sit lower.*
+
+MyGolfViz reads smash factor from the file. If the file's smash factor doesn't match its ball speed divided by
+its club speed (within 0.01), the shot gets a quality note.
+
+#### Club path
+
+**Unit:** ° · **Sign:** R = moving right of the target line (in-to-out), L = moving left (out-to-in)
+
+The direction the club head is moving at impact. Path and face together decide the curve (see
+[Face to path](#face-to-path)). The path also nudges the start direction a little.
+
+#### Face to target
+
+**Unit:** ° · **Sign:** R = face pointing right of the target line (open), L = pointing left (closed)
+
+Where the face points at impact, against the target line. It sets most of the start direction
+([Launch H](#launch-h)).
+
+#### Face to path
+
+**Unit:** ° · **Sign:** R = face open to the path (the ball curves right), L = closed to the path (curves left)
+
+Where the face points compared with the direction the club is moving. It equals face to target minus club path.
+It decides which way the ball curves and by how much, through [Spin axis](#spin-axis). *Rule of thumb: the face
+sets the start line, and face to path sets the curve.* At 0 the ball flies straight along its start line.
+
+If the file's face to path doesn't match its face to target minus club path (within 0.15°), the shot gets a
+quality note.
+
+#### Attack angle
+
+**Unit:** ° · **Sign:** up = the club is moving upward at impact, down = moving downward
+
+Whether the club is moving up or down as it meets the ball. Irons usually hit down. A driver off a tee often hits
+up. Attack angle changes launch and spin. Hitting up with a driver gives higher launch and less spin. It also
+shifts the path (see [H-plane](#h-plane)).
+
+#### Dynamic loft
+
+**Unit:** °
+
+The loft on the face at the moment of impact. It differs from the club's printed loft because of shaft lean and
+how the face is presented. It sets most of [Launch V](#launch-v).
+
+#### Spin loft
+
+**Unit:** °
+
+The angle between the way the face points and the way the club moves. Roughly, it is dynamic loft minus attack
+angle. More spin loft gives more spin and a less efficient strike (a lower smash factor). MyGolfViz reads it from
+the file.
+
+#### Low point
+
+**Unit:** in · **Sign:** ahead = the swing bottoms out after the ball, behind = before the ball
+
+Where the club's arc reaches its lowest point, compared with the ball, in inches. For irons from the ground, a low
+point ahead of the ball means the club is still moving down at impact, which is what you want. Behind the ball
+risks fat shots. A driver off a tee often bottoms out behind the ball and hits up. Low point and
+[Attack angle](#attack-angle) move together.
+
+#### H-plane
+
+**Unit:** ° · **Sign:** R = the swing arc points right of the target line, L = points left
+
+The direction the swing arc points, seen from above. Club path is the H-plane plus the effect of the attack angle.
+For a right-handed golfer, hitting down shifts the path left of the H-plane, and hitting up shifts it right.
+
+#### V-plane
+
+**Unit:** °
+
+How steep the swing plane is, against the ground: higher is more upright, lower is flatter. On its own it changes
+little in the ball's flight. It describes the shape of your swing.
 
 ### Impact
 
+Where on the face the ball was struck, measured from the face centre.
+
+#### Lateral impact
+
+**Unit:** in · **Sign:** toe = toward the toe, heel = toward the heel
+
+How far toward the toe or the heel the ball was struck. This is the same for every golfer. Strikes away from the
+centre cost ball speed and smash factor. With woods they also tilt the spin axis: toe strikes tend to draw and
+heel strikes tend to fade (see [Spin axis](#spin-axis)).
+
+#### Vertical impact
+
+**Unit:** in · **Sign:** high = above the face centre, low = below
+
+How far above or below the face centre the ball was struck. On a driver, high strikes launch higher with less
+spin, and low strikes launch lower with more spin. Strikes away from the centre cost ball speed.
+
 ### Environment
+
+#### Altitude
+
+**Unit:** ft
+
+The height above sea level recorded with the shot. The air is thinner up high, so the ball flies further.
+MyGolfViz shows the value but doesn't adjust any distance for it.
 
 ## The app's own numbers
 
