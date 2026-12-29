@@ -24,3 +24,9 @@ export const LOCAL_NAV: readonly { to: string; label: string; icon?: 'add' }[] =
 ];
 
 export const REPO_URL: string = import.meta.env.VITE_REPO_URL ?? 'https://github.com/';
+
+/**
+ * The user manual on GitHub. Not built on REPO_URL, whose fallback is a bare github.com in local and Mac builds:
+ * the manual link shows in both builds, so it falls back to this repository.
+ */
+export const MANUAL_URL = `${import.meta.env.VITE_REPO_URL ?? 'https://github.com/aaaallleen/MyGolfViz'}/blob/main/docs/manual.md`;

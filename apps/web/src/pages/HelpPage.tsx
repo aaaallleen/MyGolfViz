@@ -1,4 +1,4 @@
-import { REPO_URL } from '../mode';
+import { MANUAL_URL, REPO_URL } from '../mode';
 import { PrivacyNotice } from '../components/PrivacyNotice';
 
 export function HelpPage() {
@@ -6,6 +6,10 @@ export function HelpPage() {
   return (
     <article className="help">
       <h1>{local ? 'Help' : 'Help / Get Local Version'}</h1>
+      <p className="help__manual">
+        Every screen and every number, explained:{' '}
+        <a href={MANUAL_URL} target="_blank" rel="noopener noreferrer">Read the full manual</a>
+      </p>
       {local ? (
         <p>Your sessions and the original CSV files are saved on this computer in the MyGolfViz data folder.</p>
       ) : (

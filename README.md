@@ -25,6 +25,9 @@ View the Viewer at: https://aaaallleen.github.io/MyGolfViz
 2. Choose **Load Session CSV** and pick one or more exports (or drop them on the page).
 3. Review the file list, then choose **Analyze files**.
 
+The [user manual](docs/manual.md) explains every screen and every number, in both the browser viewer and
+the Mac app.
+
 ## Develop
 
 ```sh
@@ -102,6 +105,10 @@ npm run ci:local
 This runs the backend tests (pytest), the local build and its verification, and the local
 end-to-end tests (`npm run e2e:local`), which start the real backend on port 8799 with a fresh,
 empty data folder. CI runs it as a separate job next to `ci:public`.
+
+The manual's screenshots come from `npm run manual:shots`, which imports the sample sessions in
+`fixtures/flightscope/` into a fresh data folder and saves the images to `docs/manual/`. Rerun it when a
+screen changes. It is not part of the test runs.
 
 ## Mac app
 
