@@ -5,6 +5,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { FIELD_DEFS } from '@fsa/domain';
+import { parseView } from '../local/explore/exploreView';
 import { renderWithData } from '../test/renderWithData';
 
 const F1 = 'FlightScope Golf Session Sept 19 2022.csv';
@@ -525,5 +526,34 @@ describe('OverviewPage chip by mode', () => {
     renderWithData([F1]);
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText('In this browser only')).toBeNull();
+  });
+});
+
+describe('OverviewPage Explore link', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const exploreView = () => {
+    const href = screen.getByRole('link', { name: 'Explore this session' }).getAttribute('href')!;
+    expect(href.startsWith('/explore?')).toBe(true);
+    return parseView(new URLSearchParams(href.split('?')[1]));
+  };
+
+  test('local: opens Explore on this session and its club', () => {
+    vi.stubEnv('VITE_APP_MODE', 'local');
+    renderWithData([F1], { sessionId: 's1' });
+    expect(exploreView()).toMatchObject({ club: 'Driver', picked: ['s1'], shots: 'all', x: 'ftp', y: 'spinAxis' });
+  });
+
+  test('local: with several clubs, the most-used one; with a club filter, that club', () => {
+    vi.stubEnv('VITE_APP_MODE', 'local');
+    const { store } = renderWithData(ALL, { sessionId: 's1' });
+    expect(exploreView().club).toBe('7 Iron');
+    act(() => store().setClub('Driver'));
+    expect(exploreView().club).toBe('Driver');
+  });
+
+  test('public: no Explore link', () => {
+    vi.stubEnv('VITE_APP_MODE', 'public');
+    renderWithData([F1]);
+    expect(screen.queryByRole('link', { name: 'Explore this session' })).toBeNull();
   });
 });

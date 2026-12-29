@@ -7,3 +7,4 @@ export * from './replay';
 export * from './progression';
 export * from './compare';
 export * from './gapping';
+export * from './correlation';

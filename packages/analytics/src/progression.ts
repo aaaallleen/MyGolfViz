@@ -70,7 +70,8 @@ export function orderSessions<T extends ProgressionSession>(sessions: readonly T
 export interface ProgressionShot { id: string; sessionId: string; club: string | null; m: Measurements; excluded: boolean }
 export type ShotsChoice = 'all' | 'stock';
 
-function pick(shots: readonly ProgressionShot[], choice: ShotsChoice): ProgressionShot[] {
+/** The shots a Shots choice keeps: Stock shots only drops the excluded ones. Always a new array. */
+export function pickShots<T extends { excluded: boolean }>(shots: readonly T[], choice: ShotsChoice): T[] {
   return choice === 'stock' ? shots.filter((s) => !s.excluded) : [...shots];
 }
 
@@ -87,7 +88,7 @@ export function seriesForMetric(
 ): MetricStats[] {
   return bySession(sessionIds, shots).map((group) =>
     metricStats(
-      pick(group, opts.shots).map((s) => {
+      pickShots(group, opts.shots).map((s) => {
         const v = s.m[key];
         return v !== null && opts.abs ? Math.abs(v) : v;
       }),
@@ -141,7 +142,7 @@ export function impactStats(
   sessionIds: readonly string[], shots: readonly ProgressionShot[], choice: ShotsChoice,
 ): ImpactSessionStats[] {
   return bySession(sessionIds, shots).map((group) => {
-    const picked = pick(group, choice);
+    const picked = pickShots(group, choice);
     const hits = measuredImpacts(picked);
     const dist = summarize(hits.map((h) => Math.hypot(h.lat, h.vert)));
     return {
@@ -163,7 +164,7 @@ export function impactHeatmap(
   const cols = Math.round((HEATMAP.lateral[1] - HEATMAP.lateral[0]) / HEATMAP.cell);
   const rows = Math.round((HEATMAP.vertical[1] - HEATMAP.vertical[0]) / HEATMAP.cell);
   const counts = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
-  const picked = pick(shots, choice);
+  const picked = pickShots(shots, choice);
   const hits = measuredImpacts(picked);
   const clamp = (i: number, max: number) => Math.min(Math.max(i, 0), max - 1);
   for (const h of hits) {
@@ -183,7 +184,7 @@ export interface GapRow {
 /** Carry per club, longest first. "Next" is the next shorter club; overlap when this P25 is below the next P75. */
 export function clubGapping(shots: readonly ProgressionShot[], choice: ShotsChoice): GapRow[] {
   const byClub = new Map<string, number[]>();
-  for (const s of pick(shots, choice)) {
+  for (const s of pickShots(shots, choice)) {
     const v = s.m.carry;
     if (s.club === null || v === null || !Number.isFinite(v)) continue;
     const list = byClub.get(s.club);
@@ -205,6 +206,6 @@ export function dispersionBySession(
 ): { sessionId: string; stats: DispersionStats }[] {
   return bySession(sessionIds, shots).map((group, i) => ({
     sessionId: sessionIds[i] as string,
-    stats: dispersionStats(pick(group, choice), 'carry', kind),
+    stats: dispersionStats(pickShots(group, choice), 'carry', kind),
   }));
 }

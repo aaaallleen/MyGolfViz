@@ -4,6 +4,7 @@ import { formatSessionDate } from '@fsa/domain';
 import { Button, SegmentedControl, SelectField } from '@fsa/ui';
 import type { SessionRow } from '../api';
 import { clubsInLibrary, pickedApplies, type Scope, type SessionsChoice } from './scope';
+import './scopeBar.css';
 
 export interface ScopeBarProps {
   rows: readonly SessionRow[];
@@ -17,6 +18,8 @@ export interface ScopeBarProps {
   line: string | null;
   /** The line belongs to the previous answer while a new one loads: dimmed and not announced. */
   lineStale?: boolean;
+  /** Progression's P25–P75 / P10–P90 choice; Explore has no bands. */
+  showBand?: boolean;
 }
 
 const LAST_OPTIONS = [
@@ -31,7 +34,7 @@ const LAST_OPTIONS = [
 const shotsLabel = (n: number) => `${n} ${n === 1 ? 'shot' : 'shots'}`;
 const countFor = (r: SessionRow, club: string) => r.clubs.find((c) => c.club === club)?.count ?? 0;
 
-export function ScopeBar({ rows, club, shown, scope, onChange, line, lineStale = false }: ScopeBarProps) {
+export function ScopeBar({ rows, club, shown, scope, onChange, line, lineStale = false, showBand = true }: ScopeBarProps) {
   const [choosing, setChoosing] = useState<Set<string> | null>(null);
   const pickedActive = pickedApplies(scope, shown);
   const sessionsValue = choosing || pickedActive ? 'choose' : String(scope.last);
@@ -77,12 +80,14 @@ export function ScopeBar({ rows, club, shown, scope, onChange, line, lineStale =
           options={[{ value: 'all', label: 'All shots' }, { value: 'stock', label: 'Stock shots only' }]}
           onChange={(shots) => onChange({ ...scope, shots })}
         />
-        <SegmentedControl
-          label="Band"
-          value={scope.band}
-          options={[{ value: 'iqr', label: 'P25–P75' }, { value: 'p10p90', label: 'P10–P90' }]}
-          onChange={(band) => onChange({ ...scope, band })}
-        />
+        {showBand && (
+          <SegmentedControl
+            label="Band"
+            value={scope.band}
+            options={[{ value: 'iqr', label: 'P25–P75' }, { value: 'p10p90', label: 'P10–P90' }]}
+            onChange={(band) => onChange({ ...scope, band })}
+          />
+        )}
       </div>
       {/* The live region stays in place; a stale line is hidden from it so only the current count is announced. */}
       <p className="prog-scope__line" aria-live="polite">

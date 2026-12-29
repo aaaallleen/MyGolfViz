@@ -22,7 +22,7 @@ function Probe() {
 /** Parse the named fixtures in order, stage and analyze them with the real reducer, then render the app. */
 export function renderWithData(
   fixtures: string[],
-  opts: { route?: string; details?: Partial<SessionDetails>; shellRoutes?: ReactNode } = {},
+  opts: { route?: string; details?: Partial<SessionDetails>; shellRoutes?: ReactNode; sessionId?: string } = {},
 ): RenderResult & { store(): WorkingSetApi } {
   const incoming = fixtures.map((name) => {
     const bytes = new Uint8Array(readFileSync(isAbsolute(name) ? name : join(DIR, name)));
@@ -34,6 +34,8 @@ export function renderWithData(
   let state = reducer(initialState, { type: 'stage', incoming, makeKey: () => `k${++n}` });
   state = reducer(state, { type: 'analyze' });
   if (opts.details) state = reducer(state, { type: 'setDetails', patch: opts.details });
+  // As if a saved session (local build) were open.
+  if (opts.sessionId) state = { ...state, sessionId: opts.sessionId };
   const result = render(
     <MemoryRouter initialEntries={[opts.route ?? '/overview']}>
       <WorkingSetProvider initial={state}>

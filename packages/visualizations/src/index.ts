@@ -14,3 +14,5 @@ export { TrendChart, trendChartLeft, type TrendChartProps, type TrendSeries } fr
 export { GappingChart, type GappingChartProps } from './GappingChart';
 export { ImpactHeatmap, type ImpactHeatmapProps } from './ImpactHeatmap';
 export { DeliveryOverlay, type DeliveryOverlayProps, type DeliveryShot } from './DeliveryOverlay';
+export { ScatterPlot, idsInBox, SCATTER_WIDTH, type ScatterPlotProps, type ScatterPoint, type DataBox } from './ScatterPlot';
+export { metricScale, rColor, R_COLOR_CAP, sessionColor, SEQUENTIAL_STOPS, DIVERGING_STOPS, type MetricScale } from './scatterColors';

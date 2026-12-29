@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { dispersionByClub } from '@fsa/analytics';
 import { formatSessionDate, sessionTitle } from '@fsa/domain';
 import { Button, EmptyState } from '@fsa/ui';
@@ -12,6 +13,8 @@ import { excludeAllWithUndo, includeAllWithUndo } from '../components/bulkWithUn
 import { shotLabel } from '../components/shotLabel';
 import { ShotTable } from '../components/ShotTable';
 import { ShotPatternPanel } from '../components/ShotPatternPanel';
+import { mostUsedClub } from '../local/explore/exploreView';
+import { useAppPaths } from '../paths';
 import { useWorkingSet } from '../state/store';
 
 // Local-only code is reached through this inline comparison so the public build drops it entirely.
@@ -47,8 +50,12 @@ export function OverviewPage() {
     ws.select(club === null ? null : shots.find((s) => s.club === club)?.id ?? null);
   };
 
+  const paths = useAppPaths();
   if (!workingSet) return null;
   const selected = tableShots.find((s) => s.id === selectedId);
+  // Explore opens on this session and the club shown here: the club filter, else the club picked in the Clubs table, else the most-used.
+  // The build-mode check (like ImportsPanel's) lets the public build drop the link and its helper entirely.
+  const exploreClub = import.meta.env.VITE_APP_MODE === 'local' ? filters.club ?? pickedClub ?? mostUsedClub(workingSet.shots) : null;
   const exclude = (id: string) => {
     const s = tableShots.find((x) => x.id === id);
     ws.excludeAndAdvance(id);
@@ -98,7 +105,12 @@ export function OverviewPage() {
           </div>
           {details.notes.trim() !== '' && <p className="overview__notes">{details.notes}</p>}
         </div>
-        <Button onClick={() => setEditing((e) => !e)} aria-expanded={editing}>{editing ? 'Done' : 'Edit details'}</Button>
+        <div className="overview__actions">
+          {paths.explore && exploreClub !== null && (
+            <Link className="fsa-btn fsa-btn--secondary fsa-touch" to={paths.explore(exploreClub)}>Explore this session</Link>
+          )}
+          <Button onClick={() => setEditing((e) => !e)} aria-expanded={editing}>{editing ? 'Done' : 'Edit details'}</Button>
+        </div>
       </section>
       {editing && <SessionDetailsForm value={details} onChange={ws.setDetails} required={import.meta.env.VITE_APP_MODE === 'local'} />}
 
