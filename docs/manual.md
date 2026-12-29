@@ -87,13 +87,15 @@ session — not imported**, **Not a valid FlightScope export** or **Couldn't sav
   with no files is not kept. **Back to the files** takes you back with your files and destination as they
   were, so you can fix the problem and try again.
 
-You can add files to a session later from its [Files panel](#overview-a-session), or from an empty day in the
-[calendar](#sessions-the-library).
+You can add files to a session later from its [Files panel](#overview-a-session). To import into a past date,
+choose that day in the [calendar](#sessions-the-library) and use **Add session data**: it starts a new session on
+that day.
 
 ### File warnings
 
-A file can show "N warnings". Open the line on the load or import page to read them. The warnings only appear
-there, before you import. Most files show a few, because every column the file doesn't have counts as one.
+A file can show "N warnings". Open its line on the load or import page to read them. In the Mac app the count
+also shows on the import result and in the session's Files panel. Each column the file doesn't have counts as
+one warning.
 
 | Warning | What it means |
 |---|---|
@@ -208,7 +210,8 @@ club and file filters as the Overview.
 **Header.**
 - **Exclude shot**, or **Include it again** when the shot is excluded.
 - **Compare…** (Mac app) opens [Compare](#compare) with this shot as A.
-- **Handedness** changes the session's handedness. It flips the drawings, not the numbers.
+- **Handedness** changes the session's handedness. It mirrors the face and club drawings and moves the 3D
+  flight's side and perspective views to your side of the ball. The numbers and the flight itself don't change.
 
 **Tiles.** Carry, Spin, Club path, Face to path, Attack angle and Impact.
 
@@ -288,7 +291,8 @@ Sessions are numbered S1, S2, … from oldest to newest.
 **Tiles.** Each tile follows one number from session to session.
 - The headline is the latest session's value. The line below says how it changed since the previous session.
 - **Details** opens a table per session: shot count, median, mean, SD, percentiles and possible outliers.
-- **Set target range** marks a range you are aiming for, and the tile then shows how many shots landed in it.
+- **Set target range** (metric and accuracy tiles) marks a range you are aiming for. The tile then shows how
+  much of the latest session landed in it, as "N% in range", and **Details** adds a % in range column.
 - Move a tile with **‹ ›**, remove it with **×**, add one with **Add tile**, and go back to the starting set
   with **Reset to default**.
 
@@ -383,8 +387,8 @@ are picked, the numbers describe only them.
 
 ![The Direction matrix](manual/explore-matrix.png)
 
-**Matrix.** One golf problem at a time: the inputs (what you do) across the top, the outcomes (what the ball
-does) down the side.
+**Matrix.** One golf problem at a time: the inputs (what you do) across the top, the outcomes (what they lead
+to) down the side.
 
 | Problem | Question |
 |---|---|
@@ -407,8 +411,9 @@ replay. The browser viewer's Help also explains how to get the Mac app. Both lin
 ### Clear analysis and undo
 
 **Browser viewer only.** **Clear analysis** on the load page empties the files, the analysis, the session
-details and the exclusions. An **Undo** appears for a few seconds. In the Mac app there's nothing to clear:
-delete a session from the library instead (this asks first and can't be undone).
+details and the exclusions. An **Undo** appears for a few seconds. In the Mac app, **Clear files** on the import page
+empties the file list before you import. To remove an imported session, delete it from the library (this asks
+first and can't be undone).
 
 Both versions offer **Undo** for a few seconds after **Exclude all** and **Include all**.
 
@@ -417,12 +422,13 @@ Both versions offer **Undo** for a few seconds after **Exclude all** and **Inclu
 What each measurement means, its sign, what changes it and what it changes. The names are the ones the app uses.
 
 **How signs are shown.** A number with a direction is shown without a minus sign, followed by a word: "3.1° R",
-"1.3° down", "0.47 in heel", "2.9 in ahead". A value of exactly 0 has no word, except on the face, where it reads
+"1.3° down", "0.47 in heel", "2.9 in ahead". A value of exactly 0 has no word, except Lateral impact, which reads
 "centered".
 
 **Right and left.** R and L always mean right and left of the target line, as the launch monitor reports them.
-MyGolfViz never flips them. The words *open*, *closed*, *in-to-out*, *draw* and *fade* below are for a
-right-handed golfer. For a left-handed golfer they mirror: an open face points left (L), and a fade curves left.
+MyGolfViz never flips them. Some words below are for a right-handed golfer: an *open* face points right (of
+the target or the path), a *closed* one left, an *in-to-out* path moves right, a *draw* curves gently left and a
+*fade* gently right. For a left-handed golfer they mirror: an open face points left (L), and a fade curves left.
 Handedness changes only the drawings, never the numbers.
 
 **Missing values.** "–" means the file had no value. It is never treated as zero, and averages skip it.
@@ -458,8 +464,8 @@ by [Club path](#club-path). *Rule of thumb: the face sets the start line.*
 
 **Unit:** rpm
 
-How fast the ball spins, in revolutions per minute. More [Spin loft](#spin-loft) and more speed give more spin. A
-strike low on the face adds spin, and a strike high on a driver's face takes some away. Spin holds the ball up:
+How fast the ball spins, in revolutions per minute. More [Spin loft](#spin-loft) and more speed give more spin. On a
+driver, a strike low on the face adds spin, and a strike high on the face takes some away. Spin holds the ball up:
 too much and it balloons and falls short, too little and it drops out of the air. More spin also means a steeper
 landing and less roll.
 
@@ -468,8 +474,8 @@ landing and less roll.
 **Unit:** ° · **Sign:** R = axis tilted right (the ball curves right), L = tilted left (curves left)
 
 The tilt of the axis the ball spins around. At 0 the ball spins straight backwards and doesn't curve. The tilt
-comes mostly from [Face to path](#face-to-path). With woods, a strike toward the toe tilts it left (draw) and one
-toward the heel tilts it right (fade). This is the "gear effect". Spin axis decides [Curve](#curve).
+comes mostly from [Face to path](#face-to-path). With woods, a strike toward the toe tilts it toward a draw, and one
+toward the heel toward a fade. This is the "gear effect". Spin axis decides [Curve](#curve).
 
 #### Carry
 
@@ -482,7 +488,7 @@ the distance that matters most for clearing hazards and for choosing a club (see
 
 **Unit:** yd
 
-Carry plus [Roll](#roll): where the ball comes to rest, along the target line.
+Carry plus [Roll](#roll): how far the ball went before it stopped.
 
 #### Roll
 
@@ -585,8 +591,8 @@ shifts the path (see [H-plane](#h-plane)).
 
 **Unit:** °
 
-The loft on the face at the moment of impact. It differs from the club's printed loft because of shaft lean and
-how the face is presented. It sets most of [Launch V](#launch-v).
+The loft on the face at the moment of impact. It differs from the club's printed loft: leaning the shaft toward the
+target at impact takes loft off, and leaning it back adds loft. It sets most of [Launch V](#launch-v).
 
 #### Spin loft
 
@@ -602,7 +608,7 @@ the file.
 
 Where the club's arc reaches its lowest point, compared with the ball, in inches. For irons from the ground, a low
 point ahead of the ball means the club is still moving down at impact, which is what you want. Behind the ball
-risks fat shots. A driver off a tee often bottoms out behind the ball and hits up. Low point and
+risks hitting the ground before the ball (a fat shot). A driver off a tee often bottoms out behind the ball and hits up. Low point and
 [Attack angle](#attack-angle) move together.
 
 #### H-plane
@@ -610,7 +616,8 @@ risks fat shots. A driver off a tee often bottoms out behind the ball and hits u
 **Unit:** ° · **Sign:** R = the swing arc points right of the target line, L = points left
 
 The direction the swing arc points, seen from above. Club path is the H-plane plus the effect of the attack angle.
-For a right-handed golfer, hitting down shifts the path left of the H-plane, and hitting up shifts it right.
+For a right-handed golfer, hitting down shifts the path right of the H-plane (more in-to-out), and hitting up
+shifts it left.
 
 #### V-plane
 
@@ -694,8 +701,8 @@ line. The **cross** is the club's average landing spot.
   many actually did. (In two directions at once, a 1 SD ellipse holds 39%, not the two-thirds of one direction.)
 - **Every shot** keeps the same shape but enlarges it until every shot is inside. It shows your widest miss.
 
-If a club has too few shots, the plot says so. If its shots lie in a line, it says "Shots in a line: no
-ellipse".
+If a club has too few shots, the plot says so. If its shots lie in a line, the Overview plot says "No ellipse: the
+shots lie in a line." and the Progression tile says "Shots in a line: no ellipse".
 
 ### Carry and Total views
 
@@ -706,7 +713,7 @@ ellipse".
 ### Progression tiles
 
 **Which sessions.** Sessions with the chosen club, numbered S1, S2, … oldest first. "Last 6" means the six most
-recent sessions with that club. With **Stock shots only**, a session whose shots of that club are all excluded
+recent sessions with that club (Club gapping is the exception, below). With **Stock shots only**, a session whose shots of that club are all excluded
 still counts as one of the six, and shows no value.
 
 **Metric tiles** (Carry, Spin, Club path, …):
@@ -736,7 +743,8 @@ still counts as one of the six, and shows no value.
   - The heel is always on the left of this map, for every golfer.
 - **Dispersion by session**: one ellipse per session. "W × D yd" is the ellipse's width and depth (2 SD each in 1
   SD mode), and "k of n inside" counts the shots inside it. **Overlaid** shows the latest 8 sessions at most.
-- **Club gapping**: every club over the chosen sessions, as a median carry with a P25–P75 bar. A club *overlaps*
+- **Club gapping**: every club over the latest sessions of any club, not only sessions with the chosen club, as
+  a median carry with a P25–P75 bar. A club *overlaps*
   the next when their bars overlap.
 
 ### Gaps and consistency
@@ -842,14 +850,15 @@ Some common questions, and where to look.
 
 **Why does my ball curve right?** (right-handed)
 - Open [Explore](#explore) with the *Slice diagnosis* preset: face to path against spin axis.
-- If the dots run from bottom left to top right with a strong r, your face is open to your path, and that is
-  what curves the ball. Look at the average [Face to path](#face-to-path). Several degrees R explains a slice.
+- A strong r says face to path is what curves the ball. Which way depends on where the dots sit: if most are
+  on the R side of [Face to path](#face-to-path), the face is open to the path, and several degrees R explains a
+  slice.
 - With a driver, also check [Lateral impact](#lateral-impact). Heel strikes add fade spin.
 
 **Why does it start left or right of where I aim?**
 - Use the *Start direction* preset, or the Direction matrix. [Launch H](#launch-h) follows
   [Face to target](#face-to-target) far more than [Club path](#club-path).
-- If the ball starts right, the face was pointing right at impact.
+- If the ball starts right, the face was most likely pointing right at impact.
 
 **Is my strike centred?**
 - In the Shot Inspector, open **Face impact** with **Show session impacts** on. The session pattern gives your
@@ -885,13 +894,16 @@ analysis.
 **Mac app.** Everything stays on your Mac, in `~/Library/Application Support/MyGolfViz`:
 
 - the library (a database of your sessions, shots, exclusions and settings);
-- a copy of every CSV file you imported, so the original is kept even if you delete yours. Copies that no
-  session uses any more are cleaned up when the app starts;
+- a copy of every CSV file you imported, so the original is kept even if you delete yours. A copy is
+  deleted as soon as no session uses it, when you remove its file or delete its session;
 - `backups/`: a copy of the database, saved before any upgrade changes it;
 - `logs/`: the app's logs, useful when something goes wrong.
 
 The app menu has **Open Data Folder** and **Open Logs**. Installing a newer version keeps your data. Deleting a
 session removes it from MyGolfViz but never touches the CSV files on your computer. Nothing is sent anywhere.
+
+**Backing up.** Quit the app first, then copy the whole folder. While the app is open, recent changes may not
+have reached the database file yet, so a copy made then can miss them.
 
 Only one copy of the app can use the data folder at a time. Opening it again brings the open window forward.
 Don't run `npm run local` while the app is open: they share the same folder.
@@ -911,8 +923,9 @@ Don't run `npm run local` while the app is open: they share the same folder.
 - **Total view.** It is a hybrid of where the ball landed and how far it went in total, not where it stopped.
 - **No adjustments.** Distances aren't adjusted for altitude, temperature or indoor and outdoor play. The mode
   column is shown but not used.
-- **Left-handed golfers.** R and L are never flipped. Progression's impact heat map always shows the heel on the
-  left.
+- **Left-handed golfers.** R and L are never flipped.
+- **Impact heat map.** Progression's impact heat map always shows the heel on the left. For a right-handed golfer
+  that is the mirror image of the Shot Inspector's face view, which puts the toe on the left.
 - **Mac app.**
   - Apple Silicon Macs only, not Windows or Intel Macs.
   - It isn't signed, so macOS asks you to allow it on first launch. See the [README](../README.md#install-and-first-launch).
@@ -921,6 +934,6 @@ Don't run `npm run local` while the app is open: they share the same folder.
   - Compare holds up to 4 shots.
   - Explore's plot shows one pair at a time.
 - **Not there yet.**
-  - Backup, restore or export screens (the data folder is yours to copy).
+  - Backup, restore or export screens (the data folder is yours to copy; see [Your data](#your-data)).
   - Syncing between computers.
   - Automatic mishit detection (a mishit is a shot you excluded).

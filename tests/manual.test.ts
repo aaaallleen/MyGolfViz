@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { DEPENDENT_PAIRS, strength } from '@fsa/analytics';
-import { FIELD_DEFS, fieldDef, unitSuffix } from '@fsa/domain';
+import { FIELD_DEFS, fieldDef, measurementParts, unitSuffix } from '@fsa/domain';
 import { LOCAL_NAV, PUBLIC_NAV } from '../apps/web/src/mode';
 
 const ROOT = resolve(__dirname, '..');
@@ -112,12 +112,30 @@ function missingTargets(text: string): string[] {
     .filter((t) => !existsSync(resolve(dirname(MANUAL_PATH), decodeURIComponent(t.split('#')[0] ?? ''))));
 }
 
+/** #anchors that match no heading: in the manual itself, or in another Markdown file it links into. */
 function brokenAnchors(text: string): string[] {
   const known = anchors(text);
   return targets(text)
-    .filter((t) => t.startsWith('#'))
-    .filter((t) => !known.has(decodeURIComponent(t.slice(1))));
+    .filter((t) => /^#|\.md#/.test(t))
+    .filter((t) => {
+      const [file = '', frag = ''] = t.split('#');
+      const path = resolve(dirname(MANUAL_PATH), decodeURIComponent(file));
+      const there = file === '' ? known : existsSync(path) ? anchors(readFileSync(path, 'utf8')) : new Set<string>();
+      return !there.has(decodeURIComponent(frag));
+    });
 }
+
+/** True when a table row names the pair as "A and B". */
+function explainsPair(text: string, a: string, b: string): boolean {
+  return text.split('\n').some((line) => line.startsWith(`| ${a} and ${b} |`));
+}
+
+/** Whitespace collapsed, so a phrase can be found across the manual's line wraps. */
+function flat(text: string): string {
+  return text.replace(/\s+/g, ' ');
+}
+
+const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
 describe('manual helpers', () => {
   const sample = ['# T', '## A', 'a body', '### A1', 'a1 body', '#### deep', 'deep body', '### A2', 'a2', '## B', 'b'].join('\n');
@@ -147,6 +165,16 @@ describe('manual helpers', () => {
     expect(githubSlug("The app's own numbers")).toBe('the-apps-own-numbers');
     expect(githubSlug('r and ρ')).toBe('r-and-ρ');
     expect(githubSlug('Edit shots, Exclude and Stock only')).toBe('edit-shots-exclude-and-stock-only');
+  });
+
+  test('an anchor into another Markdown file must match a heading there', () => {
+    expect(brokenAnchors('[a](../README.md#no-such-heading) [b](../README.md#mac-app)')).toEqual(['../README.md#no-such-heading']);
+  });
+
+  test('a dependent pair is explained only by a row that names both, in order', () => {
+    const table = ['| Pair | Why |', '|---|---|', '| Carry and Total | x |', '| Roll and Spin | y |'].join('\n');
+    expect(explainsPair(table, 'Carry', 'Total')).toBe(true);
+    expect(explainsPair(table, 'Roll', 'Total')).toBe(false);
   });
 
   test('a repeated heading gets a numbered anchor', () => {
@@ -233,8 +261,7 @@ describe("manual: the app's own numbers", () => {
     const text = section(3, 'Dependent pairs', numbers());
     for (const d of DEPENDENT_PAIRS) {
       const pair = `${fieldDef(d.a).label} and ${fieldDef(d.b).label}`;
-      expect(text, pair).toContain(fieldDef(d.a).label);
-      expect(text, pair).toContain(fieldDef(d.b).label);
+      expect(explainsPair(text, fieldDef(d.a).label, fieldDef(d.b).label), pair).toBe(true);
     }
   });
 
@@ -248,5 +275,64 @@ describe("manual: the app's own numbers", () => {
 
   test('no section is left as a placeholder', () => {
     expect(MANUAL).not.toContain('To be written.');
+  });
+});
+
+describe('manual: statements corrected in review', () => {
+  const numbers = () => section(2, "The app's own numbers");
+
+  test('a zero value has a word only where the app prints one', () => {
+    const intro = flat(section(2, 'The metrics'));
+    for (const f of FIELD_DEFS.filter((d) => d.direction !== null)) {
+      const word = (measurementParts(f.key, 0)?.suffix ?? '').slice(unitSuffix(f.key).length).trim();
+      if (word) expect(intro).toContain(`except ${f.label}, which reads "${word}"`);
+    }
+    expect(intro).not.toContain('except on the face');
+  });
+
+  test('the Overview plot message for shots in a line is quoted as the app shows it', () => {
+    const msg = source('apps/web/src/components/ShotPatternPanel.tsx').match(/'(No ellipse: [^']+)'/)?.[1];
+    expect(msg).toBeTruthy();
+    expect(flat(section(3, 'Dispersion ellipses', numbers()))).toContain(`"${msg}"`);
+  });
+
+  test('a target range is described as the tile shows it', () => {
+    expect(source('apps/web/src/local/progression/MetricTile.tsx')).toContain('% in range`');
+    const progression = flat(section(3, 'Progression', section(2, 'The screens')));
+    expect(progression).toContain('"N% in range"');
+    expect(progression).not.toContain('how many shots landed in it');
+  });
+
+  test("the Club gapping tile's sessions are any club's, as its subtitle says", () => {
+    expect(source('apps/web/src/local/progression/SpecialTiles.tsx')).toContain('of any club');
+    const tiles = flat(section(3, 'Progression tiles', numbers()));
+    expect(tiles.slice(tiles.indexOf('**Club gapping**'))).toContain('of any club');
+  });
+
+  test("copying the data folder carries the README's quit-first warning", () => {
+    expect(flat(source('README.md'))).toContain('Quit the app first');
+    expect(flat(section(2, 'Your data'))).toContain('Quit the app first');
+  });
+
+  test.each([
+    ['hitting down moves the path right of the H-plane (right-handed)', 'hitting down shifts the path right of the H-plane', 'hitting down shifts the path left'],
+    ['the gear effect is worded as draw and fade, which mirror for left-handed golfers', 'a strike toward the toe tilts it toward a draw', 'toward the toe tilts it left'],
+    ['a strong r says what curves the ball, not which way the face points', 'A strong r says face to path is what curves the ball', 'with a strong r, your face is open'],
+    ['a stored copy is deleted as soon as nothing uses it', 'A copy is deleted as soon as no session uses it', 'cleaned up when the app starts'],
+    ['Total is not said to lie along the target line', 'how far the ball went before it stopped', 'along the target line'],
+    ['low strikes add spin on a driver, not on every club', 'On a driver, a strike low on the face adds spin', 'A strike low on the face adds spin'],
+    ['handedness mirrors the club drawings and moves the 3D camera, not the flight', 'mirrors the face and club drawings', 'It flips the drawings'],
+    ["the heat map's mirror image is a right-handed golfer's note", "mirror image of the Shot Inspector's face view", 'never flipped. Progression'],
+    ['the calendar starts a new session rather than adding to one', 'it starts a new session on that day', 'from an empty day in the calendar'],
+    ['file warnings show after import too, with no claim about most files', "in the session's Files panel", 'Most files show a few'],
+    ['a fat shot is explained', 'hitting the ground before the ball (a fat shot)', 'risks fat shots.'],
+    ['shaft lean is explained', 'leaning the shaft toward the target at impact takes loft off', 'because of shaft lean'],
+    ['draw and fade are explained before they are used', 'a *draw* curves gently left and a *fade* gently right', '*draw* and *fade* below are for'],
+    ['the face is the likely cause of the start line, not a certainty', 'the face was most likely pointing right', 'the face was pointing right at impact'],
+    ['matrix outcomes are not always what the ball does', 'the outcomes (what they lead to)', 'the outcomes (what the ball does)'],
+    ["the Mac app's Clear files is acknowledged", '**Clear files**', "In the Mac app there's nothing to clear"],
+  ])('%s', (_, says, doesNotSay) => {
+    expect(flat(MANUAL)).toContain(says);
+    expect(flat(MANUAL)).not.toContain(doesNotSay);
   });
 });
