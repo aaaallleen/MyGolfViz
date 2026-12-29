@@ -313,3 +313,86 @@ def test_second_sigint_during_an_upgrade_aborts_at_once(tmp_path):
         assert_lock_free(tmp_path)
     finally:
         stop(p)
+
+
+# --- Startup exit codes and the token warning, run in-process with the server stubbed ---
+
+import pytest  # noqa: E402
+
+from mygolfviz_api import __main__ as entry  # noqa: E402
+from mygolfviz_api import config as config_mod  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+@pytest.fixture
+def quiet_main(monkeypatch):
+    """main() without the process-wide signal handlers, and with a server that returns at once."""
+    monkeypatch.setattr(entry, "_install_early_stop", lambda stop: None)
+    monkeypatch.setattr(entry._Server, "run", lambda self, sockets=None: None)
+    return lambda tmp_path: entry.main(["--data-dir", str(tmp_path), "--port", "0"])
+
+
+def test_a_token_from_the_environment_is_warned_about_without_its_value(tmp_path, monkeypatch, capsys, quiet_main):
+    monkeypatch.setenv("MYGOLFVIZ_TOKEN", "s3cret-value")
+    assert quiet_main(tmp_path) == 0
+    err = capsys.readouterr().err
+    assert "MYGOLFVIZ_TOKEN" in err
+    assert "s3cret-value" not in err
+
+
+def test_no_token_warning_without_the_variable(tmp_path, monkeypatch, capsys, quiet_main):
+    monkeypatch.delenv("MYGOLFVIZ_TOKEN", raising=False)
+    assert quiet_main(tmp_path) == 0
+    assert "MYGOLFVIZ_TOKEN" not in capsys.readouterr().err
+
+
+def test_npm_run_local_runs_the_backend_without_the_token_variable():
+    script = json.loads((ROOT / "package.json").read_text())["scripts"]["local"]
+    assert "env -u MYGOLFVIZ_TOKEN uv run" in script
+
+
+def test_a_data_folder_that_cannot_be_made_exits_4(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    r = subprocess.run(
+        [sys.executable, "-m", "mygolfviz_api", "--data-dir", str(blocker / "data"), "--port", "0"],
+        capture_output=True, text=True, timeout=20, env={**os.environ, "MYGOLFVIZ_TOKEN": TOKEN},
+    )
+    assert r.returncode == 4
+    assert r.stdout == ""
+    assert "MyGolfViz couldn't start" in r.stderr
+
+
+def test_a_lock_error_other_than_already_running_exits_4(tmp_path, monkeypatch, capsys, quiet_main):
+    def boom(self):
+        raise PermissionError("no lock for you")
+
+    monkeypatch.setattr(config_mod.DataLock, "__enter__", boom)
+    assert quiet_main(tmp_path) == 4
+    assert "MyGolfViz couldn't start" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("server blew up"), SystemExit(3)])
+def test_a_failure_after_the_port_line_exits_4_and_frees_the_lock(tmp_path, monkeypatch, capsys, quiet_main, failure):
+    def run(self, sockets=None):
+        raise failure
+
+    monkeypatch.setattr(entry._Server, "run", run)
+    assert quiet_main(tmp_path) == 4
+    out, err = capsys.readouterr()
+    assert '"port"' in out
+    assert "MyGolfViz stopped" in err
+    assert_lock_free(tmp_path)
+
+
+def test_a_failure_setting_up_the_server_after_the_port_line_exits_4(tmp_path, monkeypatch, capsys, quiet_main):
+    def boom(settings):
+        raise OSError("log folder is read-only")
+
+    monkeypatch.setattr(entry, "attach_log_handler", boom)
+    assert quiet_main(tmp_path) == 4
+    out, err = capsys.readouterr()
+    assert '"port"' in out
+    assert "MyGolfViz stopped: log folder is read-only" in err
+    assert_lock_free(tmp_path)

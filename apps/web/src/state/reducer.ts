@@ -75,9 +75,16 @@ export const initialState: StoreState = {
   sessionId: null,
 };
 
-// The state after a clear: one stable object per ellipse choice, so the store can tell "still cleared" by identity.
+// The state after a clear: one stable object per ellipse choice.
 const CLEARED: Record<EllipseKind, StoreState> = { sd1: initialState, all: { ...initialState, ellipseKind: 'all' } };
-export const isClearedState = (s: StoreState): boolean => CLEARED[s.ellipseKind] === s;
+/** View choices: changing one while cleared leaves the state cleared, so Clear's undo still works. */
+const VIEW_FIELDS = new Set<keyof StoreState>(['ellipseKind', 'landingMode', 'inspectorTab', 'clubView3D', 'clubView2D', 'clubMode3D']);
+const DATA_FIELDS = (Object.keys(initialState) as (keyof StoreState)[]).filter((k) => !VIEW_FIELDS.has(k));
+/**
+ * Still as a clear left it: every data field is the cleared state's own value. A data action makes new objects, so
+ * identity per field tells "nothing loaded or changed since".
+ */
+export const isClearedState = (s: StoreState): boolean => DATA_FIELDS.every((k) => s[k] === initialState[k]);
 
 /** Every shot in the filter, in display order, excluded ones included. */
 export function tableOf(state: Pick<StoreState, 'workingSet' | 'filters'>): Shot[] {
@@ -133,6 +140,7 @@ export function reducer(state: StoreState, action: Action): StoreState {
     case 'clear':
       return CLEARED[state.ellipseKind];
     case 'restore':
+      // The Ellipse is a shared preference that a clear keeps, so the one chosen since wins.
       return { ...action.state, ellipseKind: state.ellipseKind };
     case 'setDetails':
       return { ...state, details: { ...state.details, ...action.patch } };

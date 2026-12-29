@@ -23,6 +23,13 @@ const shotsFor = (sessionId: string, count: number): ProgressionShot[] =>
     m: { carry: 140 + ((k * 7) % 11), lateral: ((k * 5) % 9) - 4 } as unknown as Measurements,
   }));
 
+/** `count` shots that all land on the centre line: 3 or more of them, but no area for an ellipse. */
+const inLine = (sessionId: string, count: number): ProgressionShot[] =>
+  Array.from({ length: count }, (_, k) => ({
+    id: `x${++n}`, sessionId, club: '7 Iron', excluded: false,
+    m: { carry: 140 + k * 3, lateral: 0 } as unknown as Measurements,
+  }));
+
 const Mode = () => <span data-testid="kind">{useWorkingSet().ellipseKind}</span>;
 
 function setup(opts: { sessions: SessionRow[]; shots: ProgressionShot[]; scope?: Partial<Scope> }) {
@@ -112,6 +119,32 @@ describe('DispersionTile', () => {
     expect(a!.querySelector('.prog-dispersion__date')!.textContent).toContain(' · few shots');
     expect(b!.querySelector('.prog-dispersion__date')!.textContent).not.toContain('few shots');
     expect(within(b!).queryByText('Needs 3 shots for an ellipse')).toBeNull();
+  });
+
+  test('side by side: shots in a line say so instead of a bare dash', () => {
+    const sessions = [session(1), session(2)];
+    setup({ sessions, shots: [...inLine('s1', 4), ...shotsFor('s2', 6)] });
+    const [a, b] = screen.getAllByRole('listitem');
+    expect(a!.querySelector('.prog-dispersion__size')!.textContent).toBe('Shots in a line: no ellipse');
+    expect(a!.querySelectorAll('circle[data-shot-id]')).toHaveLength(4);
+    expect(within(b!).queryByText('Shots in a line: no ellipse')).toBeNull();
+  });
+
+  test('no shot with carry and lateral: a note, no plot, in either view', () => {
+    const noLateral = (sessionId: string): ProgressionShot[] =>
+      [0, 1, 2].map((k) => ({ id: `x${++n}`, sessionId, club: '7 Iron', excluded: false, m: { carry: 150 + k, lateral: null } as unknown as Measurements }));
+    setup({ sessions: three, shots: three.flatMap((s) => noLateral(s.id)) });
+    expect(screen.getByText('No shots with carry and lateral in these sessions.')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  test('overlaid: shots in a line say so in their legend row', () => {
+    const sessions = [session(1), session(2)];
+    setup({ sessions, shots: [...inLine('s1', 4), ...shotsFor('s2', 6)], scope: { view: 'overlaid' } });
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(within(rows[1]!).getByText('Shots in a line: no ellipse')).toBeInTheDocument();
+    expect(within(rows[1]!).queryByText('—')).toBeNull();
+    expect(within(rows[2]!).queryByText('Shots in a line: no ellipse')).toBeNull();
   });
 
   test('overlaid: a session under 3 shots says so in its legend row', () => {

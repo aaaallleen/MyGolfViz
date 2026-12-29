@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -85,6 +85,19 @@ const ellipseOpacity = (container: HTMLElement, club: string) =>
   Number(container.querySelector(`[data-testid="ellipse"][data-club="${club}"]`)!.getAttribute('stroke-opacity'));
 
 describe('GappingPage', () => {
+  test("Stock only: a session where every shot of a club was excluded doesn't count toward its last 3", async () => {
+    const all7 = (id: string, date: string, excluded: number) =>
+      ({ ...session(id, id, date, { '7 Iron': 2 }), clubs: [{ club: '7 Iron', count: 2, excluded }] }) as SessionRow;
+    vi.mocked(api.listSessions).mockResolvedValue([
+      all7('t1', '2026-02-01', 0), all7('t2', '2026-02-02', 0), all7('t3', '2026-02-03', 0), all7('t4', '2026-02-04', 2),
+    ]);
+    SHOTS = ['t1', 't2', 't3'].flatMap((id) => [shot(id, '7 Iron', 150, 0), shot(id, '7 Iron', 152, 1)])
+      .concat([shot('t4', '7 Iron', 100, 0, true), shot('t4', '7 Iron', 101, 0, true)]);
+    renderPage();
+    expect(await screen.findByText(/^Each club's last 3 sessions · 6 shots/)).toBeInTheDocument();
+    expect(cell('7 Iron', 'Shots')).toHaveAttribute('title', expect.stringMatching(/^6 shots from 3 sessions/));
+  });
+
   test('loads the sessions and shots with Last 3 sessions and Stock only by default', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Gapping', level: 1 })).toBeInTheDocument();
@@ -136,6 +149,29 @@ describe('GappingPage', () => {
     expect(cell('3 Wood', 'Shots').querySelector('.gapping-table__few')).toBeNull();
     expect(cell('Driver', 'Shots')).toHaveAttribute('title', '6 shots from 2 sessions, 1 Jan 2026 – 3 Jan 2026');
     expect(cell('7 Iron', 'Shots')).toHaveAttribute('title', '3 shots from 3 Jan 2026');
+  });
+
+  test('a shot with no carry is left out of the shot count', async () => {
+    SHOTS.push(shot('s2', 'Driver', null, 3));
+    renderPage();
+    expect(await screen.findByText(LINE_LAST3)).toBeInTheDocument();
+  });
+
+  test("the Shots cell's name is its count and note; where the shots came from is its row's description only", async () => {
+    renderPage();
+    await screen.findByText(LINE_LAST3);
+    expect(cell('7 Iron', 'Shots')).toHaveAccessibleName(/^3\s*few shots$/);
+    expect(rowOf('7 Iron')).toHaveAccessibleDescription('3 shots from 3 Jan 2026');
+  });
+
+  test('a tap does not leave a row highlighted', async () => {
+    const { container } = renderPage();
+    await screen.findByText(LINE_LAST3);
+    const normal = ellipseOpacity(container, '3 Wood');
+    fireEvent.pointerEnter(rowOf('Driver'), { pointerType: 'touch' });
+    fireEvent.mouseEnter(rowOf('Driver'));
+    expect(ellipseOpacity(container, '3 Wood')).toBe(normal);
+    expect(screen.queryByRole('img', { name: /Driver highlighted\./ })).toBeNull();
   });
 
   test('a focused row exposes where its shots came from, not only on hover', async () => {

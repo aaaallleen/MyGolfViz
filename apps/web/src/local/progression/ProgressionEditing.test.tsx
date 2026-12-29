@@ -151,6 +151,40 @@ describe('editing the dashboard', () => {
     expect(screen.getByRole('button', { name: 'Move Dispersion by session later' })).toBeDisabled();
   });
 
+  test('after a move, the same button on the moved tile keeps focus', async () => {
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Carry later' }));
+    expect(titles().slice(0, 2)).toEqual(['Carry variation (SD)', 'Carry']);
+    expect(screen.getByRole('button', { name: 'Move Carry later' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Spin earlier' }));
+    expect(screen.getByRole('button', { name: 'Move Spin earlier' })).toHaveFocus();
+  });
+
+  test('a move that reaches an end puts focus on the other move button', async () => {
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Mishit frequency later' }));
+    expect(titles().at(-1)).toBe('Mishit frequency');
+    expect(screen.getByRole('button', { name: 'Move Mishit frequency earlier' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Carry variation (SD) earlier' }));
+    expect(screen.getByRole('button', { name: 'Move Carry variation (SD) later' })).toHaveFocus();
+  });
+
+  test("after a remove, focus goes to the next tile's Remove, else the previous tile's", async () => {
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Spin' }));
+    expect(screen.getByRole('button', { name: 'Remove Speed & smash' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Dispersion by session' }));
+    expect(screen.getByRole('button', { name: 'Remove Mishit frequency' })).toHaveFocus();
+  });
+
+  test('removing the only tile puts focus on Add tile', async () => {
+    savedLayout = { tiles: ['spin'] };
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Spin' }));
+    expect(screen.getByText('No tiles on the dashboard')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add tile' })).toHaveFocus();
+  });
+
   test('every tile has move and remove controls, placeholders included', async () => {
     await renderPage();
     for (const t of DEFAULT_TITLES) {

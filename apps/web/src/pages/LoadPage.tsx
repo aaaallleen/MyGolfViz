@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState, type ChangeEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import type { SessionDetails } from '@fsa/domain';
 import { Button } from '@fsa/ui';
@@ -30,7 +30,11 @@ export function LoadPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
   const undoToast = useRef<string | number | null>(null);
-  const [dest, setDest] = useState<ImportDestinationValue>({ newSession: { name: '', date: '', notes: '', handedness: 'right' }, accept: {} });
+  // Back to the files after an import with nothing imported brings the destination it was sent to.
+  const location = useLocation();
+  const [dest, setDest] = useState<ImportDestinationValue>(() =>
+    (location.state as { dest?: ImportDestinationValue } | null)?.dest
+      ?? { newSession: { name: '', date: '', notes: '', handedness: 'right' }, accept: {} });
 
   const included = ws.staged.filter((f) => f.include && f.parse.ok);
   const shotCount = included.reduce((n, f) => n + f.parse.shots.length, 0);

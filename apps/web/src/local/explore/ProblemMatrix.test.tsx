@@ -170,3 +170,58 @@ describe('ProblemMatrix', () => {
     expect(tabStops()).toEqual([btn('m and n')]);
   });
 });
+
+describe('the tooltip', () => {
+  const tips = () => [...document.querySelectorAll('[data-role="tooltip"]')];
+
+  test("hover wins while the pointer is on a cell; leaving brings back the focused cell's tooltip", () => {
+    setup();
+    fireEvent.focus(btn('a and x'));
+    expect(tips()).toHaveLength(1);
+    expect(tips()[0]).toHaveTextContent('a → x');
+    fireEvent.mouseEnter(btn('b and y'));
+    expect(tips()).toHaveLength(1);
+    expect(tips()[0]).toHaveTextContent('b → y');
+    fireEvent.mouseLeave(btn('b and y'));
+    expect(tips()).toHaveLength(1);
+    expect(tips()[0]).toHaveTextContent('a → x');
+  });
+
+  test('Escape hides the tooltip until focus moves', () => {
+    setup();
+    const a = btn('a and x');
+    fireEvent.focus(a);
+    expect(tips()).toHaveLength(1);
+    fireEvent.keyDown(a, { key: 'Escape' });
+    expect(tips()).toHaveLength(0);
+    fireEvent.keyDown(a, { key: 'ArrowRight' });
+    expect(tips()).toHaveLength(1);
+    expect(tips()[0]).toHaveTextContent('b → x');
+  });
+
+  test("the last column's tooltip is aligned to the end of its cell, so it stays on screen", () => {
+    setup();
+    fireEvent.mouseEnter(btn('c and x'));
+    expect(tips()[0]).toHaveAttribute('data-align', 'end');
+    fireEvent.mouseLeave(btn('c and x'));
+    fireEvent.mouseEnter(btn('b and x'));
+    expect(tips()[0]).not.toHaveAttribute('data-align');
+  });
+});
+
+test('another set of inputs and outcomes starts the keyboard afresh, even without a new key', () => {
+  const { rerender, onOpen } = setup();
+  const a = btn('a and x');
+  a.focus();
+  fireEvent.keyDown(a, { key: 'End' });
+  expect(tabStops()).toEqual([btn('c and x')]);
+  const inputs = ['p', 'q', 'r'], outcomes = ['x', 'y'];
+  rerender(
+    <>
+      <h2 id="t">Direction</h2>
+      <ProblemMatrix titleId="t" inputs={head(inputs)} outcomes={head(outcomes)}
+        cells={cellsFor(inputs, outcomes, (i, o) => (i === 'p' && o === 'y' ? { current: true } : {}))} onOpen={onOpen} />
+    </>,
+  );
+  expect(tabStops()).toEqual([btn('p and y')]);
+});

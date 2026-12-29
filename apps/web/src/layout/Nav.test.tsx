@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Nav } from './Nav';
 
@@ -14,6 +15,49 @@ const navNames = () =>
   within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent);
 
 afterEach(() => vi.unstubAllEnvs());
+
+function Where() {
+  const loc = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid="where">{`${loc.pathname}${loc.search}`}</output>
+      <button type="button" onClick={() => navigate(-1)}>Back</button>
+    </>
+  );
+}
+
+describe('a tab for the page already open', () => {
+  test("keeps the page's query, so clicking it adds no history entry", async () => {
+    vi.stubEnv('VITE_APP_MODE', 'local');
+    render(
+      <MemoryRouter initialEntries={['/sessions', '/compare?a=A&b=B']} initialIndex={1}>
+        <Nav />
+        <Where />
+      </MemoryRouter>,
+    );
+    const compare = screen.getByRole('link', { name: 'Compare' });
+    expect(compare).toHaveAttribute('href', '/compare?a=A&b=B');
+    expect(screen.getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '/explore');
+    await userEvent.click(compare);
+    expect(screen.getByTestId('where').textContent).toBe('/compare?a=A&b=B');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('where').textContent).toBe('/sessions');
+  });
+
+  test('applies to Explore too; the + button always starts a new import', () => {
+    vi.stubEnv('VITE_APP_MODE', 'local');
+    renderNav('/explore?x=ftp');
+    expect(screen.getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '/explore?x=ftp');
+    expect(screen.getByRole('link', { name: 'Compare' })).toHaveAttribute('href', '/compare');
+  });
+
+  test('the + button on the import page stays a bare /import', () => {
+    vi.stubEnv('VITE_APP_MODE', 'local');
+    renderNav('/import?session=s1');
+    expect(screen.getByRole('link', { name: 'Load Session CSV' })).toHaveAttribute('href', '/import');
+  });
+});
 
 describe('Nav (local build)', () => {
   test('Load Session CSV is a small + button that keeps its name for screen readers and as a tooltip', () => {

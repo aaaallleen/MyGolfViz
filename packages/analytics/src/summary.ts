@@ -9,7 +9,13 @@ export function summarize(values: readonly (number | null)[]): Summary {
   if (n === 0) return { n: 0, of: values.length, mean: null, sd: null, min: null, max: null };
   const mean = xs.reduce((a, b) => a + b, 0) / n;
   const sd = n < 2 ? null : Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
-  return { n, of: values.length, mean, sd, min: Math.min(...xs), max: Math.max(...xs) };
+  // A loop, not Math.min(...xs): spreading a long list (All time) overflows the call stack.
+  let min = xs[0]!, max = xs[0]!;
+  for (const x of xs) {
+    if (x < min) min = x;
+    if (x > max) max = x;
+  }
+  return { n, of: values.length, mean, sd, min, max };
 }
 
 export type HeadlineKey = 'carry' | 'total' | 'ballSpeed' | 'clubSpeed' | 'smash' | 'spin' | 'lateral' | 'clubPath';

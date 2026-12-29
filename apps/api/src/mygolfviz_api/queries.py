@@ -18,14 +18,24 @@ def session_row(db: DbSession, s: models.Session) -> SessionRow:
         select(func.count()).select_from(models.Import).where(models.Import.session_id == s.id)
     )
     clubs: dict[str, int] = {}
+    excluded: dict[str, int] = {}
+    # An exclusion belongs to this session and the shot's file and row (its primary key), so a shot counts once.
     rows = db.execute(
-        select(models.Shot.club)
+        select(models.Shot.club, models.Exclusion.source_row.is_not(None))
         .join(models.Import, models.Import.id == models.Shot.import_id)
+        .outerjoin(
+            models.Exclusion,
+            (models.Exclusion.session_id == models.Import.session_id)
+            & (models.Exclusion.sha256 == models.Import.sha256)
+            & (models.Exclusion.source_row == models.Shot.source_row),
+        )
         .where(models.Import.session_id == s.id)
         .order_by(models.Import.ordinal, models.Shot.source_row)
     )
-    for (club,) in rows:
+    for club, is_excluded in rows:
         clubs[club] = clubs.get(club, 0) + 1
+        if is_excluded:
+            excluded[club] = excluded.get(club, 0) + 1
     return SessionRow(
         id=s.id,
         name=s.name,
@@ -36,7 +46,7 @@ def session_row(db: DbSession, s: models.Session) -> SessionRow:
         updated_at=s.updated_at,
         shot_count=sum(clubs.values()),
         file_count=file_count or 0,
-        clubs=[ClubCount(club=c, count=n) for c, n in clubs.items()],
+        clubs=[ClubCount(club=c, count=n, excluded=excluded.get(c, 0)) for c, n in clubs.items()],
     )
 
 

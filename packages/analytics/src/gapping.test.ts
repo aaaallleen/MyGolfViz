@@ -67,6 +67,16 @@ describe('gappingSessions', () => {
     expect(gappingSessions(sessions, 'session', 'nope')).toEqual(gappingSessions(sessions, 'latest', null));
     expect(gappingSessions(sessions, 'session', null)).toEqual(gappingSessions(sessions, 'latest', null));
   });
+  test('Stock only: a session where every shot of the club was excluded does not count toward its last N', () => {
+    const rows: GappingSession[] = ['s1', 's2', 's3', 's4'].map((id, i) => ({
+      id, date: `2026-02-0${i + 1}`, createdAt: `2026-02-0${i + 1}T00:00:00Z`,
+      clubs: [{ club: '7 Iron', count: 4, excluded: i === 3 ? 4 : i === 2 ? 1 : 0 }],
+    }));
+    expect(gappingSessions(rows, 'last3', null, 'stock').get('7 Iron')).toEqual(['s1', 's2', 's3']);
+    expect(gappingSessions(rows, 'last3', null, 'all').get('7 Iron')).toEqual(['s2', 's3', 's4']);
+    expect(gappingSessions(rows, 'last3', null).get('7 Iron')).toEqual(['s2', 's3', 's4']);
+    expect(gappingSessions(rows, 'latest', null, 'stock').has('7 Iron')).toBe(false);
+  });
   test('all and last10 list every session with the club', () => {
     expect(gappingSessions(sessions, 'all', null).get('7 Iron')).toEqual(['s1', 's2', 's3', 's4', 's5']);
     expect(gappingSessions(sessions, 'last10', null).get('4 Hybrid')).toEqual(['s1', 's2']);
@@ -87,6 +97,9 @@ describe('gappingTable', () => {
     const rows = gappingTable([...club('9 Iron', 120), ...club('7 Iron', 150), ...club('5 Iron', 160)], 'sd1');
     expect(rows.map((r) => r.club)).toEqual(['5 Iron', '7 Iron', '9 Iron']);
     expect(rows.map((r) => r.gapToNext)).toEqual([expect.closeTo(10, 0), expect.closeTo(30, 0), null]);
+    // Exactly the difference of the stock carries.
+    expect(rows[0]!.gapToNext).toBeCloseTo(rows[0]!.stockCarry - rows[1]!.stockCarry, 9);
+    expect(rows[1]!.gapToNext).toBeCloseTo(rows[1]!.stockCarry - rows[2]!.stockCarry, 9);
     expect(rows[0]!.stockCarry).toBeGreaterThan(155);
     expect(rows[0]!.total).toBe(168);
     expect(rows[0]!.consistency).not.toBeNull();
@@ -97,6 +110,12 @@ describe('gappingTable', () => {
     const rows = gappingTable(shots, 'sd1');
     expect(rows).toHaveLength(1);
     expect(rows[0]!.n).toBe(6);
+  });
+  test("consistency counts only shots with lateral and carry, while n counts every carry", () => {
+    const shots = [...club('7 Iron', 150, 8), shot('7 Iron', 'a', { carry: 151 })];
+    const [row] = gappingTable(shots, 'sd1');
+    expect(row!.n).toBe(9);
+    expect(row!.consistency!.n).toBe(8);
   });
   test('overlapsNext depends on the ellipse kind', () => {
     // Long iron short edge sits between the 1 SD and the every-shot edge of the next club.

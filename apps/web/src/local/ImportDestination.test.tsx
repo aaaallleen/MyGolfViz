@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { PreviewFile } from '../state/staging';
 import type { ImportResponse, SessionRow } from './api';
@@ -148,6 +148,10 @@ describe('ImportActions', () => {
   });
 });
 
+function ImportState() {
+  return <output data-testid="import-state">{JSON.stringify(useLocation().state)}</output>;
+}
+
 describe('ImportResultPage', () => {
   const resp = (results: ImportResponse['results']): ImportResponse => ({ session: row({ id: 's1', name: 'Driver range' }), results });
   const r = (o: Partial<ImportResponse['results'][number]>) => ({ field: 'file0', name: 'x.csv', status: 'imported', shotCount: 10, warnings: [], ...o }) as ImportResponse['results'][number];
@@ -157,6 +161,7 @@ describe('ImportResultPage', () => {
         <Routes>
           <Route path="/import/result" element={<ImportResultPage />} />
           <Route path="/sessions" element={<div>library</div>} />
+          <Route path="/import" element={<ImportState />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -182,6 +187,33 @@ describe('ImportResultPage', () => {
   ])('invalid reason %s reads %s', (reason, text) => {
     show(resp([r({ status: 'invalid', shotCount: null, reason })]));
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  test('a new session with nothing imported: Nothing was imported, each reason, and a way back to the files', () => {
+    show({ session: null, results: [
+      r({ name: 'a.csv', status: 'invalid', shotCount: null, reason: 'storage_error' }),
+      r({ name: 'b.csv', field: 'file1', status: 'invalid', shotCount: null, reason: null }),
+    ] });
+    expect(screen.getByRole('heading', { level: 1, name: 'Nothing was imported' })).toBeInTheDocument();
+    expect(screen.getByText("Couldn't save this file")).toBeInTheDocument();
+    expect(screen.getByText('Not a valid FlightScope export')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the files' })).toHaveAttribute('href', '/import');
+    expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
+    expect(screen.queryByText(/files added/)).toBeNull();
+  });
+
+  test("Back to the files carries the chosen destination back to the import page", async () => {
+    const dest = { sessionId: 's1', accept: { abc: true } };
+    show({ ...resp([r({ status: 'invalid', shotCount: null, reason: 'storage_error' })]), dest });
+    await userEvent.click(screen.getByRole('link', { name: 'Back to the files' }));
+    expect(JSON.parse(screen.getByTestId('import-state').textContent!)).toEqual({ dest });
+  });
+
+  test('adding to a session with nothing imported says so and still offers the session', () => {
+    show(resp([r({ status: 'invalid', shotCount: null, reason: 'storage_error' })]));
+    expect(screen.getByRole('heading', { level: 1, name: 'Nothing was imported' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the files' })).toHaveAttribute('href', '/import');
+    expect(screen.getByRole('link', { name: 'Open session' })).toHaveAttribute('href', '/sessions/s1');
   });
 
   test('without state it redirects to the library', () => {

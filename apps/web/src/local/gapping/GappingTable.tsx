@@ -57,8 +57,9 @@ export function GappingTable({ rows, colors, sessions, onHighlight }: GappingTab
                 tabIndex={0}
                 // Where the club's shots came from, for keyboard and screen reader users (the title is hover only).
                 aria-describedby={sourceId}
-                onMouseEnter={() => onHighlight(r.club)}
-                onMouseLeave={leave}
+                // Mouse only: a tap fires enter with no leave, which would leave the row highlighted.
+                onPointerEnter={(e) => { if (e.pointerType === 'mouse') onHighlight(r.club); }}
+                onPointerLeave={(e) => { if (e.pointerType === 'mouse') leave(); }}
                 onFocus={() => onHighlight(r.club)}
                 onBlur={leave}
               >
@@ -83,7 +84,8 @@ export function GappingTable({ rows, colors, sessions, onHighlight }: GappingTab
                 <td title={title}>
                   {r.n}
                   {r.few && <span className="gapping-table__few">few shots</span>}
-                  <span id={sourceId} className="visually-hidden">{title}</span>
+                  {/* Hidden, so it isn't part of the cell's name; aria-describedby still reads it for the row. */}
+                  <span id={sourceId} hidden>{title}</span>
                 </td>
               </tr>
             );

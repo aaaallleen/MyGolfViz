@@ -101,11 +101,12 @@ function SlotCard({ slot, state, onChoose, onRetry, onRemove, onMakeBaseline }: 
       <div className="compare-slot__top">
         {/* One span for the text, so the flex gap only separates it from the swatch. */}
         <p className="compare-slot__label"><span className="compare-slot__swatch" aria-hidden="true" /><span>{label}</span></p>
-        {slot === 'A' && <span className="compare-baseline">Baseline</span>}
         {onRemove && (
           <Button variant="ghost" className="compare-slot__remove" aria-label={`Remove shot ${slot}`} onClick={onRemove}>×</Button>
         )}
       </div>
+      {/* Its own line: beside the label it squeezed A's text into 3–4 lines on a 4-shot comparison. */}
+      {slot === 'A' && <span className="compare-baseline">Baseline</span>}
       {body}
     </div>
   );

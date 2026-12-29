@@ -98,3 +98,13 @@ export function countLine(drawn: number, total: number): string {
 export function basisLine(picked: number, drawn: number): string {
   return picked > 0 ? `Picked ${picked} of ${drawn}` : `All ${drawn} ${drawn === 1 ? 'shot' : 'shots'}`;
 }
+
+/** Picked shots the plot can't draw (missing X or Y, or left out by Stock only): '2 picked shots aren't drawn here'. */
+export function undrawnLine(n: number): string {
+  return n === 1 ? "1 picked shot isn't drawn here" : `${n} picked shots aren't drawn here`;
+}
+
+/** Picked shots outside the matrix's shots (Stock only): '2 picked shots aren't in these shots'. */
+export function outOfScopeLine(n: number): string {
+  return n === 1 ? "1 picked shot isn't in these shots" : `${n} picked shots aren't in these shots`;
+}

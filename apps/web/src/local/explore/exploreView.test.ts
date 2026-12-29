@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { LibraryShot, SessionRow } from '../api';
 import {
-  DEFAULT_VIEW, defaultClub, forgetView, LIST_SECTIONS, mostUsedClub, parseView, PRESETS, presetOf, rememberedView, rememberView,
-  brushPicked, sessionExploreSearch, toExploreShot, toScope, togglePicked, viewSearch, withScope, type ExploreView,
+  DEFAULT_VIEW, defaultClub, exploreClub, forgetView, LIST_SECTIONS, mostUsedClub, parseView, PRESETS, presetOf, rememberedView, rememberView,
+  brushPicked, toExploreShot, toScope, togglePicked, viewSearch, withScope, type ExploreView,
 } from './exploreView';
+import { exploreSessionLink } from '../../exploreLink';
 
 const row = (id: string, clubs: [string, number][]): SessionRow =>
   ({ id, name: id, date: '2026-01-01', createdAt: `2026-01-01T00:00:0${id.length}Z`, clubs: clubs.map(([club, count]) => ({ club, count })) }) as unknown as SessionRow;
@@ -56,7 +57,9 @@ describe('viewSearch', () => {
   });
 
   test('a session link: that session and club, all shots, slice diagnosis', () => {
-    const v = parseView(params(sessionExploreSearch('Driver', 's1').slice(1)));
+    const link = exploreSessionLink('Driver', 's1');
+    expect(link).toBe('/explore?club=Driver&sessions=s1');
+    const v = parseView(params(link.split('?')[1]!));
     expect(v).toEqual({ ...DEFAULT_VIEW, club: 'Driver', picked: ['s1'] });
   });
 });
@@ -98,6 +101,15 @@ describe('scope', () => {
 describe('clubs', () => {
   test('defaultClub: Driver when the library has driver shots, even if another club has more', () => {
     expect(defaultClub([row('s1', [['7 Iron', 40], ['Driver', 5]])])).toBe('Driver');
+  });
+
+  test('exploreClub: the club in the URL while the library has it, else the default club (Driver first)', () => {
+    const rows = [row('s1', [['7 Iron', 40], ['Driver', 5]])];
+    expect(exploreClub('7 Iron', rows)).toBe('7 Iron');
+    expect(exploreClub('Sand Wedge', rows)).toBe('Driver');
+    expect(exploreClub(null, rows)).toBe('Driver');
+    expect(exploreClub('Sand Wedge', [row('s1', [['7 Iron', 10], ['PW', 30]])])).toBe('PW');
+    expect(exploreClub('Driver', [row('s1', [['Driver', 0], ['PW', 3]])])).toBe('PW');
   });
 
   test('defaultClub: else the most-shot club; null for an empty library', () => {

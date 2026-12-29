@@ -18,8 +18,8 @@ import { todayLocal } from './library';
 
 const row = (o: Partial<SessionRow> & { id: string }): SessionRow =>
   ({ name: o.id, date: '2026-11-01', notes: '', handedness: 'right', createdAt: '2026-11-01T10:00:00Z', updatedAt: '', shotCount: 10, fileCount: 1, clubs: [], ...o }) as SessionRow;
-const old = row({ id: 'old', name: 'Iron work', date: '2026-10-28', shotCount: 71, fileCount: 3, clubs: [{ club: '7 Iron', count: 71 }] });
-const recent = row({ id: 'new', name: 'Driver range', date: todayLocal(), shotCount: 48, fileCount: 2, clubs: [{ club: 'Driver', count: 34 }, { club: '3 Wood', count: 14 }] });
+const old = row({ id: 'old', name: 'Iron work', date: '2026-10-28', shotCount: 71, fileCount: 3, clubs: [{ club: '7 Iron', count: 71, excluded: 0 }] });
+const recent = row({ id: 'new', name: 'Driver range', date: todayLocal(), shotCount: 48, fileCount: 2, clubs: [{ club: 'Driver', count: 34, excluded: 0 }, { club: '3 Wood', count: 14, excluded: 0 }] });
 
 const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
 const Search = () => <div data-testid="search">{useLocation().search}</div>;

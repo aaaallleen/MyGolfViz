@@ -87,3 +87,11 @@ describe('export Avg/Dev parity', () => {
     expect(compared).toBeGreaterThan(0);
   });
 });
+
+test('summarize copes with a very long list (no argument spread)', () => {
+  const xs = Array.from({ length: 200_000 }, (_, i) => i % 1000);
+  const s = summarize(xs);
+  expect(s.n).toBe(200_000);
+  expect(s.min).toBe(0);
+  expect(s.max).toBe(999);
+});

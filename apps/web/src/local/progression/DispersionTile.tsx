@@ -21,6 +21,8 @@ const dateOf = (date: string) => formatSessionDate(date, { setByYou: false });
 const yards = (v: number) => Math.round(v).toLocaleString(NUMBER_LOCALE);
 /** Under 3 landed shots there is no ellipse to draw. */
 const needsShots = (st: DispersionStats) => st.points.length < 3;
+/** Why a session has no ellipse: too few shots, or 3 or more that lie in a line (no area to draw). */
+const noEllipse = (st: DispersionStats) => (needsShots(st) ? 'Needs 3 shots for an ellipse' : 'Shots in a line: no ellipse');
 const size = (st: DispersionStats) =>
   st.ellipse ? { w: yards(2 * st.ellipse.halfX), d: yards(2 * st.ellipse.halfY) } : null;
 
@@ -65,7 +67,7 @@ export function DispersionTile({ def, sessions, shots, scope, controls, onScope 
       <div className="prog-dispersion__overlaid">
         <div className="prog-dispersion__plot">
           <SpreadPlot
-            groups={shown.map((s, i) => ({ key: s.id, label: dateOf(s.date), color: colorOf(i), stats: stats[i]! }))}
+            groups={shown.map((s, i) => ({ key: s.id, color: colorOf(i), stats: stats[i]! }))}
             bounds={bounds}
             width={OVERLAID_WIDTH}
             ariaLabel="Dispersion, sessions overlaid"
@@ -84,13 +86,13 @@ export function DispersionTile({ def, sessions, shots, scope, controls, onScope 
                     <span className="prog-legend__dot" style={{ background: colorOf(i) }} aria-hidden="true" />
                     {dateOf(s.date)}{few(stats[i]!) && ' · few shots'}
                   </td>
-                  {needsShots(stats[i]!) ? (
-                    <td colSpan={2}>Needs 3 shots for an ellipse</td>
-                  ) : (
+                  {z ? (
                     <>
-                      <td>{z ? `${z.w} yd` : '—'}</td>
-                      <td>{z ? `${z.d} yd` : '—'}</td>
+                      <td>{`${z.w} yd`}</td>
+                      <td>{`${z.d} yd`}</td>
                     </>
+                  ) : (
+                    <td colSpan={2}>{noEllipse(stats[i]!)}</td>
                   )}
                 </tr>
               );
@@ -109,7 +111,7 @@ export function DispersionTile({ def, sessions, shots, scope, controls, onScope 
             <li key={s.id} className="prog-dispersion__cell">
               <p className="prog-dispersion__date">{dateOf(s.date)}{few(st) && ' · few shots'}</p>
               <SpreadPlot
-                groups={[{ key: s.id, label: dateOf(s.date), color: colorOf(0), stats: st }]}
+                groups={[{ key: s.id, color: colorOf(0), stats: st }]}
                 bounds={bounds}
                 width={CELL_WIDTH}
                 ariaLabel={`Dispersion, ${dateOf(s.date)}`}
@@ -120,7 +122,7 @@ export function DispersionTile({ def, sessions, shots, scope, controls, onScope 
                   {ellipseKind === 'sd1' && <span>{` · ${st.observedInside} of ${st.points.length} inside`}</span>}
                 </p>
               ) : (
-                <p className="prog-dispersion__size">{needsShots(st) ? 'Needs 3 shots for an ellipse' : '—'}</p>
+                <p className="prog-dispersion__size">{noEllipse(st)}</p>
               )}
             </li>
           );

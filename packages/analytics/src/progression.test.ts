@@ -228,6 +228,14 @@ describe('dispersionBySession', () => {
     expect(out[2]!.stats.ellipse).toBeNull();
     expect(dispersionBySession(['a'], shots, 'all', 'all')[0]!.stats.points).toHaveLength(4);
   });
+  test('the ellipse kind passes through to every session', () => {
+    const at = (lateral: number, carry: number, sessionId: string) => shot(sessionId, { lateral, carry }, { club: '7 Iron' });
+    const shots = [at(0, 150, 'a'), at(2, 152, 'a'), at(-2, 148, 'a'), at(-20, 135, 'a'), at(1, 140, 'b'), at(-1, 150, 'b'), at(3, 145, 'b')];
+    const all = dispersionBySession(['a', 'b'], shots, 'all', 'all');
+    expect(all.map((o) => o.stats.kind)).toEqual(['all', 'all']);
+    expect(all.map((o) => o.stats.observedInside)).toEqual([4, 3]);
+    expect(dispersionBySession(['a', 'b'], shots, 'all', 'sd1').map((o) => o.stats.kind)).toEqual(['sd1', 'sd1']);
+  });
 });
 
 describe('pickShots', () => {

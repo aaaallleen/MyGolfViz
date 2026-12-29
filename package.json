@@ -17,7 +17,7 @@
     "dev:local": "npm run dev:local -w @fsa/web",
     "build:public": "npm run build:public -w @fsa/web",
     "build:local": "npm run build:local -w @fsa/web",
-    "local": "npm run build:local && uv run --project apps/api mygolfviz-api --static-dir apps/web/dist-local",
+    "local": "npm run build:local && env -u MYGOLFVIZ_TOKEN uv run --project apps/api mygolfviz-api --static-dir apps/web/dist-local",
     "api:test": "uv run --project apps/api pytest apps/api/tests -q",
     "verify:public": "node scripts/verify-public-build.mjs apps/web/dist",
     "build:e2e": "PAGES_BASE=/fsa-e2e/ npm run build:public",
